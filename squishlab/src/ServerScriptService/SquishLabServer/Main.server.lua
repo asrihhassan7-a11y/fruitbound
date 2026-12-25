@@ -262,7 +262,7 @@ local function buildShops()
 				Color = (i % 2 == 0) and shop.color or Color3.new(1, 1, 1), Parent = stand })
 		end
 		local sign = Instance.new("BillboardGui")
-		sign.Size = UDim2.fromOffset(240, 60)
+		sign.Size = UDim2.fromScale(11, 2.6) -- studs, so signs shrink with distance and never overlap
 		sign.StudsOffset = Vector3.new(0, 10, 0)
 		sign.MaxDistance = 120
 		sign.Parent = counter
