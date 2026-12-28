@@ -159,6 +159,25 @@ end
 data.toys[#data.toys].size = "giant"
 data.toys[#data.toys - 4].size = "big" -- a Pop It
 data.nextId = 200
+do -- best toy above the entrance
+	local S, folder, view = live.require(client.Showcase), live.workspace.FidgetShowcase, live.workspace.CurrentCamera
+	local E, back = live.require(lshared.Economy), view.CFrame
+	for _, kind in Config.KindOrder do
+		local t = { kind = kind, opt = Config.Kinds[kind].options[1], color = "sky", addin = "none", finish = "golden", size = "big", rarity = 3 }
+		check("look survives the trip: " .. kind, E.Look(E.ReadLook(E.Look(t))) == E.Look(t))
+	end
+	ask:InvokeServer("Get", {})
+	local plot
+	for _, p in live.workspace.World.Plots:GetChildren() do if p:GetAttribute("OwnerId") == me.UserId then plot = p end end
+	check("plot shows the best toy", plot:GetAttribute("Best") == E.Look(E.BestToy(data)), plot:GetAttribute("Best"))
+	view.CFrame = plot.Floor.CFrame
+	S.Step(live.workspace.World.Plots, 1)
+	check("showcase drawn once", #folder:GetChildren() == 1)
+	view.CFrame = roblox.CFrame.new(0, 10, 900)
+	S.Step(live.workspace.World.Plots, 2)
+	check("showcase hidden far away", #folder:GetChildren() == 0)
+	view.CFrame = back
+end
 do -- order customers
 	local C, S, folder = live.require(client.Customers), live.require(client.Store), live.workspace.FidgetCustomers
 	local real, realCam, view = S.data.orders, live.workspace.CurrentCamera.CFrame, live.workspace.CurrentCamera

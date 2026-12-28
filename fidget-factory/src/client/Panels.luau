@@ -19,13 +19,9 @@ local new, Format = UI.New, Economy.Format
 local COIN = Config.Emoji.coin
 local LEFT = Enum.TextXAlignment.Left
 
-local function look(toy)
-	return table.concat({ toy.kind, toy.opt, toy.color, toy.addin, toy.finish or "normal", toy.size or "", toy.rarity or 1 }, "/")
-end
-
 -- shows a toy in `holder`, rebuilding the 3D picture only when the look changed
 local function showToy(holder, toy, props)
-	local key = toy and look(toy) or ""
+	local key = toy and Economy.Look(toy) or ""
 	if holder:GetAttribute("Look") == key then return end
 	holder:SetAttribute("Look", key)
 	local old = holder:FindFirstChild("Toy")

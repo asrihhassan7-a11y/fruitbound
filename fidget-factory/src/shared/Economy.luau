@@ -242,6 +242,24 @@ function Economy.GiftCoins(data, gift, double)
 	return math.floor(gift.coins * Economy.RebirthMult(data) + gift.seconds * Economy.Income(data, double))
 end
 
+-- how a toy looks, as one short text that fits in an attribute
+function Economy.Look(toy)
+	return table.concat({ toy.kind, toy.opt, toy.color, toy.addin, toy.finish or "normal", toy.size or "", toy.rarity or 1 }, "/")
+end
+function Economy.ReadLook(key)
+	local p = key:split("/")
+	if #p ~= 7 or not Config.Kinds[p[1]] or not Config.Rarities[tonumber(p[7])] then return nil end
+	return { kind = p[1], opt = p[2], color = p[3], addin = p[4], finish = p[5], size = p[6] ~= "" and p[6] or nil, rarity = tonumber(p[7]) }
+end
+
+function Economy.BestToy(data)
+	local best
+	for _, t in data.toys do
+		if not best or Economy.Value(t) > Economy.Value(best) then best = t end
+	end
+	return best
+end
+
 function Economy.FullName(toy)
 	local finish = Config.Finishes[toy.finish]
 	local size = Config.Sizes[toy.size]

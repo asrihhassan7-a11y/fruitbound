@@ -63,6 +63,8 @@ function PlotService.Refresh(player, data, double)
 	local plot = byPlayer[player]
 	if not plot then return end
 	plot.model.OwnerSign.SurfaceGui.Owner.Text = player.DisplayName .. "'s Fidget Factory" .. (data.stats.likes > 0 and "  ❤️ " .. Economy.Format(data.stats.likes) or "")
+	local best = Economy.BestToy(data)
+	plot.model:SetAttribute("Best", best and Economy.Look(best) or nil)
 	for l = 1, Config.LINE_COUNT do setLine(plot.model.Lines["Line" .. l], l, data, double) end
 end
 
@@ -106,6 +108,7 @@ function PlotService.Release(player)
 	PlotService.Theme(player, "classic")
 	byPlayer[player], plot.owner = nil, nil
 	plot.model:SetAttribute("OwnerId", nil)
+	plot.model:SetAttribute("Best", nil)
 	plot.model.OwnerSign.SurfaceGui.Owner.Text = "Empty Factory"
 	for l = 1, Config.LINE_COUNT do setLine(plot.model.Lines["Line" .. l], l, nil) end
 end
