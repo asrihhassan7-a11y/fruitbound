@@ -340,6 +340,45 @@ function World.Build()
 	end
 	giant.PrimaryPart = root
 
+	-- giant Pop It trampoline at the end of the street; clients do the bouncing (see ToyPlay)
+	local tramp = group(scenery, "Model", "Trampoline")
+	local pad = part(tramp, "Pad", Vector3.new(20, 1.4, 20), CFrame.new(0, 0.7, 151), Color3.fromRGB(150, 115, 245))
+	for _, s in { -10.4, 10.4 } do
+		deco(tramp, "Rim", Vector3.new(0.9, 1.5, 21.7), CFrame.new(s, 0.75, 151), WHITE)
+		deco(tramp, "Rim", Vector3.new(20, 1.5, 0.9), CFrame.new(0, 0.75, 151 + s), WHITE)
+	end
+	for a = 0, 3 do
+		for b = 0, 3 do
+			deco(tramp, "Bubble", Vector3.one * 3.6, CFrame.new(-7.2 + a * 4.8, 1.2, 143.8 + b * 4.8), PLOT_COLORS[(a + b * 2) % 8 + 1], { Shape = BALL })
+		end
+	end
+	tramp.PrimaryPart = pad
+
+	for i = 0, 2 do -- flags between the lamp posts
+		local z = 30 + i * 44
+		for k = 0, 10 do
+			local t = k / 10
+			local sag = 1.8 * (1 - (2 * t - 1) ^ 2)
+			deco(scenery, "Flag", Vector3.new(1.3, 1.3, 0.12), CFrame.new(-15 + t * 30, 9 - sag, z) * CFrame.Angles(0, 0, math.rad(45)), PLOT_COLORS[(k + i) % 8 + 1], { CastShadow = false })
+		end
+	end
+	for _, side in { -1, 1 } do -- benches and flower beds on the plaza's back edge
+		local seat = CFrame.new(side * 19, 0, -14) * CFrame.Angles(0, math.rad(side * 125), 0)
+		part(scenery, "Bench", Vector3.new(7, 0.5, 2), seat * CFrame.new(0, 1.7, 0), Color3.fromRGB(205, 150, 110))
+		part(scenery, "Bench", Vector3.new(7, 1.6, 0.4), seat * CFrame.new(0, 3, 1), Color3.fromRGB(205, 150, 110))
+		for _, x in { -2.8, 2.8 } do part(scenery, "BenchLeg", Vector3.new(0.5, 1.5, 1.8), seat * CFrame.new(x, 0.75, 0), WHITE) end
+		for i = 0, 2 do
+			local z = 41 + i * 44 -- between the lamps and the factory paths
+			part(scenery, "Bed", Vector3.new(4.4, 0.9, 12), CFrame.new(side * 17.5, 0.45, z), WHITE)
+			deco(scenery, "Soil", Vector3.new(3.6, 0.2, 11.2), CFrame.new(side * 17.5, 0.95, z), Color3.fromRGB(140, 100, 80))
+			for k = 0, 9 do
+				local at = CFrame.new(side * 17.5 + (k % 2 - 0.5) * 1.8, 1.7, z - 4.9 + k * 1.08)
+				deco(scenery, "Stem", Vector3.new(0.18, 1.4, 0.18), at * CFrame.new(0, -0.3, 0), Color3.fromRGB(80, 170, 85))
+				deco(scenery, "Petals", Vector3.one * 1.1, at * CFrame.new(0, 0.5, 0), PLOT_COLORS[(k * 3 + i) % 8 + 1], { Shape = BALL })
+			end
+		end
+	end
+
 	local boards = group(world, "Folder", "Boards")
 	board(boards, "Earned", "🏆 Top Earners", -16, -45, 180)
 	board(boards, "Rebirths", "🔄 This Server", 16, -45, 180)

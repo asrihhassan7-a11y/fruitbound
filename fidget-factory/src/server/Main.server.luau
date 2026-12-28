@@ -521,7 +521,7 @@ capsules.Parent = workspace
 
 local function spawnCapsule()
 	local plaza = rng:NextNumber() < 0.4
-	local x, z = rng:NextNumber(-9, 9), plaza and rng:NextNumber(-18, 18) or rng:NextNumber(48, 156)
+	local x, z = rng:NextNumber(-9, 9), plaza and rng:NextNumber(-18, 18) or rng:NextNumber(48, 134)
 	local c = Instance.new("Part")
 	c.Name = "Capsule"
 	c.Shape = Enum.PartType.Ball

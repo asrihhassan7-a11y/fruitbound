@@ -232,6 +232,11 @@ body.CFrame = capsule.CFrame
 touch:Fire(body)
 touch:Fire(body)
 check("capsule grabbed once", data.stats.capsules == grabbed + 1 and capsule.Parent == nil, data.stats.capsules - grabbed)
+local pad = live.workspace.World.Scenery.Trampoline.Pad
+Env.sig(pad, "Touched"):Fire(live.workspace.World.Scenery.Grass)
+check("trampoline ignores other things", body.x_AssemblyLinearVelocity.Y == 0)
+Env.sig(pad, "Touched"):Fire(body)
+check("trampoline bounces you", body.x_AssemblyLinearVelocity.Y == 85)
 data.free.secs = 200
 ask:InvokeServer("Get", {})
 UIlib.Open("free")

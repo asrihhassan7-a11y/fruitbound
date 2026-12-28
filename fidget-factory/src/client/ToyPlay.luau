@@ -329,6 +329,31 @@ function ToyPlay.Start()
 
 	local scenery = world:WaitForChild("Scenery")
 	local capsules = workspace:WaitForChild("Capsules")
+	task.spawn(function() -- trampoline: your own character is simulated on your device, so the bounce is too
+		local tramp = scenery:WaitForChild("Trampoline")
+		local last = 0
+		tramp:WaitForChild("Pad").Touched:Connect(function(hit)
+			local char = player.Character
+			local root = char and hit:IsDescendantOf(char) and char:FindFirstChild("HumanoidRootPart")
+			local hum = root and char:FindFirstChildOfClass("Humanoid")
+			if not hum or hum.Health <= 0 or os.clock() - last < 0.35 then return end
+			last = os.clock()
+			local v = root.AssemblyLinearVelocity
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+			root.AssemblyLinearVelocity = Vector3.new(v.X, 85, v.Z)
+			UI.Sound("Pop", 0.8 + math.random() * 0.5)
+			local near, best = nil, math.huge
+			for _, b in tramp:GetChildren() do
+				local d = b.Name == "Bubble" and (b.CFrame.Position - root.CFrame.Position).Magnitude or math.huge
+				if d < best then near, best = b, d end
+			end
+			if near then
+				near.Size = Vector3.one * 1.8
+				TweenService:Create(near, SNAP, { Size = Vector3.one * 3.6 }):Play()
+			end
+		end)
+	end)
+
 	local frame = 0
 	RunService.RenderStepped:Connect(function(dt)
 		frame += 1

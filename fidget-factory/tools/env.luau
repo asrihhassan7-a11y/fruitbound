@@ -82,6 +82,7 @@ Env.prop = prop
 Env.screen = { X = 1280, Y = 660 }
 prop("RemoteFunction", "OnServerInvoke", nil)
 prop("UserInputService", "x_TouchEnabled", false)
+prop("BasePart", "x_AssemblyLinearVelocity", roblox.Vector3.zero)
 prop("Player", "Character", nil)
 prop("Player", "x_DisplayName", function(i) return i.Name end)
 prop("Player", "UserId", 0)
@@ -120,6 +121,7 @@ method("Players", "GetPlayers", function(i)
 end)
 method("Players", "GetNameFromUserIdAsync", function(_, id) return "Name" .. id end)
 method("StarterGui", "SetCoreGuiEnabled", function(_, kind, on) Env.core = Env.core or {}; Env.core[kind.Name] = on end)
+method("Humanoid", "ChangeState", function() end)
 method("Players", "GetPlayerFromCharacter", function(i, char)
 	for _, c in i:GetChildren() do if c:IsA("Player") and c.Character == char then return c end end
 	return nil
@@ -229,7 +231,7 @@ function Env.new()
 		scope.script = inst
 		-- Lune knows these properties but has no value for them, so scripts read a stand-in instead
 		local source = inst.Source:gsub("game%.JobId", '""')
-		for _, n in { "AbsoluteSize", "DisplayName", "IsPlaying", "ReducedMotionEnabled", "TouchEnabled" } do source = source:gsub("%." .. n .. "%f[%W]", ".x_" .. n) end
+		for _, n in { "AbsoluteSize", "DisplayName", "IsPlaying", "ReducedMotionEnabled", "TouchEnabled", "AssemblyLinearVelocity" } do source = source:gsub("%." .. n .. "%f[%W]", ".x_" .. n) end
 		local fn = luau.load(source, { debugName = name or inst.Name, environment = scope, injectGlobals = true })
 		return fn()
 	end
