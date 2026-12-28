@@ -321,6 +321,8 @@ end
 task.wait(0.1)
 check("party meter starts an event", lshared:GetAttribute("Event") ~= nil, lshared:GetAttribute("Party"))
 Config.PARTY_GOAL = 600
+task.wait(1)
+check("a full party meter rains capsules", #live.workspace.Capsules:GetChildren() >= Config.CAPSULE_RAIN, #live.workspace.Capsules:GetChildren())
 
 local pal = newPlayer(777)
 local inbox = {}

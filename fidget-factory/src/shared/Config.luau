@@ -248,6 +248,9 @@ Config.CAPSULE_EVERY = 15
 Config.CAPSULE_COINS = 10
 Config.CAPSULE_SECONDS = 3
 Config.CAPSULE_POTION = 0.05
+Config.CAPSULE_GOLD = 0.06 -- chance of a golden one
+Config.CAPSULE_GOLD_MULT = 8
+Config.CAPSULE_RAIN = 6 -- a full Party Meter drops this many, plus two per player
 Config.FreeGifts = { -- minutes played today
 	{ min = 3, text = "Coins", coins = 50, seconds = 45 },
 	{ min = 10, text = "Tickle Potion", potion = "play" },

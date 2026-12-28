@@ -584,8 +584,8 @@ function Logic.GoldPet(data, args)
 end
 
 ---------------------------------------------------------------- capsules, play-time gifts, likes
-function Logic.Capsule(data, env)
-	local coins = Economy.Treat(data, Config.CAPSULE_COINS, Config.CAPSULE_SECONDS, env.double)
+function Logic.Capsule(data, env, gold)
+	local coins = Economy.Treat(data, Config.CAPSULE_COINS, Config.CAPSULE_SECONDS, env.double) * (gold and Config.CAPSULE_GOLD_MULT or 1)
 	earn(data, coins)
 	data.stats.capsules += 1
 	local potion
@@ -593,7 +593,7 @@ function Logic.Capsule(data, env)
 		potion = Config.PotionOrder[math.floor(env.rng() * #Config.PotionOrder) + 1]
 		data.potions[potion] += 1
 	end
-	return true, { coins = coins, potion = potion }
+	return true, { coins = coins, potion = potion, gold = gold }
 end
 
 -- returns true when a gift just became ready or a new day started

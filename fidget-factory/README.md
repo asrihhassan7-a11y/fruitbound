@@ -45,7 +45,7 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Trading | 6 toys a side. Any change clears both "Ready"s; 3 second countdown. You can only receive toy types you have unlocked |
 | Friends | +10% factory income per friend in the server, up to 5 |
 | Pets | Coins only, odds on the egg. 3 different pets follow; bonuses add to factory income and tap coins, not luck. 3 alike make a golden one (2x). They survive rebirth and can't be traded |
-| Capsules | One every 15 s, at most 6 on the map. First to touch it gets it |
+| Capsules | One every 15 s, at most 6 on the map. First to touch it gets it. 6% are golden (8x). A full Party Meter rains 6 + 2 per player |
 | Play gifts | Minutes played per UTC day; unopened gifts are lost at midnight UTC |
 | Likes | Once per factory per day; both players get a few coins |
 | Party Meter | 600 taps per player in the server (a new toy counts as 10) starts a bonus event. It never overlaps another event |

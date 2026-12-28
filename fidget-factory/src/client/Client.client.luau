@@ -201,8 +201,9 @@ function on.TradeCount(seconds) UI.Toast(("Trading in %d... change anything to s
 on.Fx = ToyPlay.OtherPlayed
 on.Spin = ToyPlay.PushGiant
 function on.Capsule(res)
-	UI.Sound("Coin", 1.2)
-	UI.Toast(("Capsule! +%s%s"):format(Config.Emoji.coin, Economy.Format(res.coins)) .. (res.potion and " and a " .. Config.Potions[res.potion].name .. "!" or ""), UI.Orange)
+	UI.Sound(res.gold and "Rare" or "Coin", 1.2)
+	if res.gold then UI.Confetti(Config.Finishes.golden.color, 30) end
+	UI.Toast((res.gold and "GOLDEN capsule! +%s%s" or "Capsule! +%s%s"):format(Config.Emoji.coin, Economy.Format(res.coins)) .. (res.potion and " and a " .. Config.Potions[res.potion].name .. "!" or ""), UI.Orange)
 end
 function on.Shout(text, color) UI.Toast(text, color:Lerp(UI.Ink, 0.35)) end
 function on.Offline(coins, seconds)

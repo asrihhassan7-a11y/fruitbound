@@ -37,6 +37,8 @@ local function deco(parent, name, size, cf, color, props)
 	p.CanCollide = false
 	p.CanTouch = false
 	p.CanQuery = false
+	-- hundreds of tiny shadows cost phones a lot and nobody notices them
+	p.CastShadow = math.max(size.X, size.Y, size.Z) >= 4 and size.Y > 0.3
 	return p
 end
 

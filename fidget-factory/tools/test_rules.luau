@@ -223,6 +223,9 @@ do -- capsules, play-time gifts, likes
 	local d, e = Logic.Default(), env()
 	local coins = d.coins
 	check("capsule pays", (Logic.Capsule(d, e)) and d.coins - coins == Config.CAPSULE_COINS and d.stats.capsules == 1)
+	coins = d.coins
+	Logic.Capsule(d, e, true)
+	check("golden capsule pays 8x", d.coins - coins == Config.CAPSULE_COINS * Config.CAPSULE_GOLD_MULT)
 	Logic.PlayTime(d, 0, e)
 	check("play gift too early", not Logic.ClaimFree(d, { slot = 1 }, e))
 	check("play gift becomes ready once", Logic.PlayTime(d, 180, e) and not Logic.PlayTime(d, 1, e))

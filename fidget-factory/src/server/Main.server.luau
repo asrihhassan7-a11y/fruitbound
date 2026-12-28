@@ -511,14 +511,21 @@ task.spawn(function() -- timed events
 	end
 end)
 
+local spawnCapsule
 task.spawn(function() -- party meter; it waits while an event is already on
 	while true do
 		task.wait(1)
 		local goal = Config.PARTY_GOAL * math.max(1, #Players:GetPlayers())
 		if party >= goal and not event then
 			party = 0
-			Net:FireAllClients("Shout", "Party Meter full! Great teamwork!", Color3.fromRGB(255, 190, 60))
+			Net:FireAllClients("Shout", "Party Meter full! Catch the capsules!", Color3.fromRGB(255, 190, 60))
 			startEvent()
+			task.spawn(function()
+				for _ = 1, Config.CAPSULE_RAIN + 2 * #Players:GetPlayers() do
+					spawnCapsule()
+					task.wait(0.25)
+				end
+			end)
 		end
 		party = math.min(party, goal)
 		Shared:SetAttribute("Party", math.floor(party / goal * 100) / 100)
@@ -530,7 +537,8 @@ local capsules = Instance.new("Folder")
 capsules.Name = "Capsules"
 capsules.Parent = workspace
 
-local function spawnCapsule()
+function spawnCapsule()
+	local gold = rng:NextNumber() < Config.CAPSULE_GOLD
 	local plaza = rng:NextNumber() < 0.4
 	local x, z = rng:NextNumber(-9, 9), plaza and rng:NextNumber(-18, 18) or rng:NextNumber(48, 134)
 	local c = Instance.new("Part")
@@ -538,7 +546,8 @@ local function spawnCapsule()
 	c.Shape = Enum.PartType.Ball
 	c.Size = Vector3.one * 2.4
 	c.CFrame = CFrame.new(x, 2, z)
-	c.Color = Config.Colors[rng:NextInteger(1, 8)].color
+	c.Color = gold and Config.Finishes.golden.color or Config.Colors[rng:NextInteger(1, 8)].color
+	if gold then c.Size *= 1.4 end
 	c.Material = Enum.Material.Neon
 	c.Anchored = true
 	c.CanCollide = false
@@ -551,7 +560,7 @@ local function spawnCapsule()
 	icon.Size = UDim2.fromScale(1, 1)
 	icon.BackgroundTransparency = 1
 	icon.TextScaled = true
-	icon.Text = Config.Emoji.gift
+	icon.Text = gold and "⭐" or Config.Emoji.gift
 	icon.Parent = gui
 	gui.Parent = c
 	local taken = false
@@ -563,7 +572,7 @@ local function spawnCapsule()
 		if not root or (root.CFrame.Position - c.CFrame.Position).Magnitude > 14 then return end
 		taken = true
 		c:Destroy()
-		local _, res = Logic.Capsule(data, envFor(player))
+		local _, res = Logic.Capsule(data, envFor(player), gold)
 		push(player)
 		Net:FireClient(player, "Capsule", res)
 	end)

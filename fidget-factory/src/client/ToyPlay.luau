@@ -379,7 +379,17 @@ function ToyPlay.Start()
 		end
 		if not PHONE or frame % 2 == 0 then stepBelts(os.clock()) end
 		stepPets(os.clock(), dt)
-		for _, c in capsules:GetChildren() do c.CFrame = CFrame.new(c.CFrame.Position.X, 2.2 + math.sin(os.clock() * 2.5 + c.CFrame.Position.Z) * 0.4, c.CFrame.Position.Z) end
+		local now = os.clock()
+		for _, c in capsules:GetChildren() do
+			local at = c.CFrame.Position
+			local born = c:GetAttribute("Seen")
+			if not born then
+				born = now
+				c:SetAttribute("Seen", now) -- client side only
+			end
+			local left = math.max(0, 1 - (now - born) / 0.8) -- new ones drop out of the sky
+			c.CFrame = CFrame.new(at.X, 2.2 + left * left * 32 + math.sin(now * 2.5 + at.Z) * 0.4, at.Z)
+		end
 		local giant = scenery:FindFirstChild("GiantSpinner")
 		giantSpeed = 0.9 + (giantSpeed - 0.9) * math.exp(-0.35 * dt)
 		if giant and giant.PrimaryPart then giant:PivotTo(giant:GetPivot() * CFrame.Angles(dt * giantSpeed, 0, 0)) end
