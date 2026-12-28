@@ -350,7 +350,7 @@ function ToyPlay.Start()
 			if not hum or hum.Health <= 0 or os.clock() - last < 0.35 then return end
 			last = os.clock()
 			local v = root.AssemblyLinearVelocity
-			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+			hum:ChangeState(Enum.HumanoidStateType.Freefall) -- "Jumping" would overwrite the speed set below with a normal jump
 			root.AssemblyLinearVelocity = Vector3.new(v.X, 85, v.Z)
 			UI.Sound("Pop", 0.8 + math.random() * 0.5)
 			local near, best = nil, math.huge

@@ -135,6 +135,12 @@ live.require(client.Panels).Reveal({ toy = data.toys[4], found = 6000 })
 shot("reveal")
 Env.sig(live.game:GetService("RunService"), "RenderStepped"):Fire(1 / 60)
 task.wait(0.1)
+do -- customers at the Order Desk
+	local C, view = live.require(client.Customers), cam.CFrame
+	cam.CFrame = CFrame.new(0, 10, -10)
+	for i = 1, 30 do C.Step(i / 10, 0.1) end
+	cam.CFrame = view
+end
 for _, d in live.workspace:GetDescendants() do
 	if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and d.Name ~= "Handle" then
 		local j = partJson(d)

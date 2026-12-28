@@ -159,6 +159,24 @@ end
 data.toys[#data.toys].size = "giant"
 data.toys[#data.toys - 4].size = "big" -- a Pop It
 data.nextId = 200
+do -- order customers
+	local C, S, folder = live.require(client.Customers), live.require(client.Store), live.workspace.FidgetCustomers
+	local real, realCam, view = S.data.orders, live.workspace.CurrentCamera.CFrame, live.workspace.CurrentCamera
+	view.CFrame = roblox.CFrame.new(0, 10, 900)
+	C.Step(0, 0.1)
+	view.CFrame = live.require(lshared.Config).ShopCFrame("orders") * roblox.CFrame.new(0, 8, 25)
+	S.data.orders = { { who = "Pip", kind = "popit", rarity = 2 }, { who = "Jelly", kind = "slime", rarity = 7 }, { ready = 9e9 } }
+	C.Step(0, 0.1)
+	check("one customer and toy per open order", #folder:GetChildren() == 4, #folder:GetChildren())
+	for _ = 1, 20 do C.Step(1, 0.1) end
+	S.data.orders[1] = { ready = 9e9 }
+	for _ = 1, 20 do C.Step(2, 0.1) end
+	check("a served customer leaves", #folder:GetChildren() == 2, #folder:GetChildren())
+	view.CFrame = roblox.CFrame.new(0, 10, 900)
+	C.Step(3, 0.1)
+	check("nobody is drawn far away", #folder:GetChildren() == 0)
+	view.CFrame, S.data.orders = realCam, real
+end
 local UIlib = live.require(client.UI)
 for _, name in { "mix", "toys", "factory", "themes", "orders", "pets", "free", "trade", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do
 	UIlib.Open(name)
