@@ -56,6 +56,7 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Reveal | The rarity climbs one step at a time over a black outline; one tap skips it, Reduced Motion turns it off |
 | Order customers | Each player sees their own three waiting at the Order Desk. Client side picture only |
 | Showcase | The most valuable toy you own turns above your entrance; everyone sees it |
+| Test report | Only in Studio: a box bottom right lists errors 8 s after Play. Players never see it |
 | Trampoline | Just for fun, no coins. It bounces you on your own device |
 | Map size | Kept small on purpose: 176 x 240 studs. Leaderboards sit above the shops |
 | Robux | No pass changes luck, so crafting is never a paid random item. Odds are shown anyway |

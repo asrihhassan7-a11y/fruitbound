@@ -444,6 +444,21 @@ Env.close()
 check("shutdown waits for saves in flight", Env.stores[STORE]["player_404"].coins >= 55555 and Env.stores[STORE]["player_404"].lock == nil, Env.stores[STORE]["player_404"].coins)
 noErrors("at shutdown")
 
+do -- the Studio test report
+	local MT, log = roblox.Enum.MessageType, live.game:GetService("LogService")
+	Env.log = { { message = "Main:1: early problem", messageType = MT.MessageError } }
+	live.env.task.spawn(function() live.run(lserver.TestReport, "TestReport") end)
+	Env.log = {}
+	live.env.task.spawn(function() live.run(live.game:GetService("StarterPlayer").StarterPlayerScripts.FidgetTestReport, "Report") end)
+	check("report catches server errors", (lshared:GetAttribute("TestErrors") or ""):find("early problem", 1, true) ~= nil)
+	local gui = me.PlayerGui:FindFirstChild("FidgetTestReport")
+	Env.sig(log, "MessageOut"):Fire("hello", MT.MessageOutput)
+	Env.sig(log, "MessageOut"):Fire("Panels:9: boom", MT.MessageError)
+	check("report shows errors only", gui.Report.Text:find("boom", 1, true) ~= nil and not gui.Report.Text:find("hello", 1, true), gui.Report.Text)
+	check("report counts as a problem", not gui.Report.Text:find("No problems", 1, true))
+	noErrors("in the test report")
+end
+
 end
 -- background loops keep running after an error, so always report and exit
 local fine, err = xpcall(session, function(e) return debug.traceback(tostring(e)) end)

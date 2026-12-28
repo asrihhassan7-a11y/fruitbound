@@ -14,9 +14,14 @@ local Store = require(script:WaitForChild("Store"))
 local UI = require(script:WaitForChild("UI"))
 local Panels = require(script:WaitForChild("Panels"))
 local ToyPlay = require(script:WaitForChild("ToyPlay"))
-local Sky = require(script:WaitForChild("Sky"))
-local Customers = require(script:WaitForChild("Customers"))
-local Showcase = require(script:WaitForChild("Showcase"))
+-- decoration: if one of these ever breaks, the game itself keeps working
+local function extra(name, ...)
+	local args = table.pack(...)
+	task.spawn(function()
+		local ok, why = pcall(function() require(script:WaitForChild(name)).Start(table.unpack(args)) end)
+		if not ok then warn("[FidgetFactory] " .. name .. " stopped: " .. tostring(why)) end
+	end)
+end
 
 local player = Players.LocalPlayer
 local new = UI.New
@@ -233,9 +238,9 @@ UserInputService.InputBegan:Connect(function(input, busy)
 end)
 
 ToyPlay.Start()
-Customers.Start()
-Showcase.Start(workspace.World.Plots)
-task.spawn(Sky.Start, workspace.World.Scenery)
+extra("Customers")
+extra("Showcase", workspace.World.Plots)
+extra("Sky", workspace.World.Scenery)
 task.spawn(function()
 	while not Store.ready do -- the first State can arrive before this script is listening
 		Store.Ask("Get")

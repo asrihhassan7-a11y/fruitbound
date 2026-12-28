@@ -66,6 +66,7 @@ signalsOn("ProximityPrompt", { "Triggered" })
 signalsOn("Players", { "PlayerAdded", "PlayerRemoving" })
 signalsOn("Player", { "CharacterAdded" })
 signalsOn("RunService", { "RenderStepped" })
+signalsOn("LogService", { "MessageOut" })
 signalsOn("UserInputService", { "InputBegan" })
 signalsOn("MarketplaceService", { "PromptGamePassPurchaseFinished" })
 signalsOn("RemoteEvent", { "OnServerEvent", "OnClientEvent" })
@@ -95,6 +96,8 @@ prop("Sound", "x_IsPlaying", false)
 prop("ViewportFrame", "CurrentCamera", nil)
 
 local method = roblox.implementMethod
+Env.log = {}
+method("LogService", "GetLogHistory", function() return Env.log end)
 method("Instance", "WaitForChild", function(i, name, timeout)
 	local waited = 0
 	while not i:FindFirstChild(name) do
@@ -275,6 +278,8 @@ function Env.install(game, root)
 	local scripts = starter:FindFirstChildOfClass("StarterPlayerScripts") or make("StarterPlayerScripts", "StarterPlayerScripts", starter)
 	local client = make("LocalScript", "FidgetClient", scripts, "client/Client.client.luau")
 	for _, n in { "Store", "UI", "Panels", "ToyPlay", "Sky", "Customers", "Showcase" } do make("ModuleScript", n, client, "client/" .. n .. ".luau") end
+	make("Script", "TestReport", server, "server/TestReport.server.luau")
+	make("LocalScript", "FidgetTestReport", scripts, "client/TestReport.client.luau")
 	return shared, server, main, client
 end
 
