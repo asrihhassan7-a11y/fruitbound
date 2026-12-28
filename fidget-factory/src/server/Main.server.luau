@@ -1,0 +1,455 @@
+-- Fidget Factory server entry point (the only server Script).
+local MarketplaceService = game:GetService("MarketplaceService")
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
+
+local Shared = ReplicatedStorage:WaitForChild("FidgetFactory")
+local Config = require(Shared:WaitForChild("Config"))
+local Economy = require(Shared:WaitForChild("Economy"))
+local ToyBuilder = require(Shared:WaitForChild("ToyBuilder"))
+local Codes = require(script.Parent:WaitForChild("Codes"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local Logic = require(script.Parent:WaitForChild("Logic"))
+local PlotService = require(script.Parent:WaitForChild("PlotService"))
+local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
+
+local function remote(class, name)
+	local r = Shared:FindFirstChild(name) or Instance.new(class)
+	r.Name = name
+	r.Parent = Shared
+	return r
+end
+local Net, Ask = remote("RemoteEvent", "Net"), remote("RemoteFunction", "Ask")
+
+local rng = Random.new()
+local sessions = {} -- [Player] = { tokens, tokenTime, lastPlay, combo, lastMake, making, passes }
+local event = nil -- active Config.Events entry
+
+local function envFor(player)
+	local passes = sessions[player] and sessions[player].passes or {}
+	return {
+		now = os.time(),
+		rng = function() return rng:NextNumber() end,
+		luck = event and event.luck or 1,
+		income = event and event.income or 1,
+		play = event and event.play or 1,
+		double = passes.double, bigbag = passes.bigbag,
+	}
+end
+
+local function passesOf(player)
+	return sessions[player] and sessions[player].passes or {}
+end
+
+local function push(player)
+	local data = DataService.Get(player)
+	if not data then return end
+	local passes = passesOf(player)
+	Net:FireClient(player, "State", {
+		coins = data.coins, owned = data.owned, inv = data.inv, toys = data.toys, lines = data.lines, upgrades = data.upgrades,
+		rebirths = data.rebirths, index = data.index, quests = data.quests, ach = data.ach, daily = data.daily,
+		settings = data.settings, stats = data.stats, passes = passes, equipped = data.equipped,
+	})
+	PlotService.Refresh(player, data, passes.double)
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		stats.Coins.Value = Economy.Format(data.coins)
+		stats.Rebirths.Value = data.rebirths
+	end
+end
+
+local function near(player, data, shopId)
+	if data.rebirths >= Config.REMOTE_SHOP_REBIRTHS then return true end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local cf = Config.ShopCFrame(shopId)
+	return root and cf and (root.CFrame.Position - cf.Position).Magnitude <= Config.SHOP_RANGE
+end
+
+-- yields; nil means "use the default name"
+local function filterName(player, text)
+	if type(text) ~= "string" or #text > 200 then return nil end
+	text = text:gsub("%c", "")
+	local cut = utf8.offset(text, Config.NAME_MAX + 1) -- never slices an emoji or accent in half
+	text = (cut and text:sub(1, cut - 1) or text):match("^%s*(.-)%s*$")
+	if text == "" then return nil end
+	local ok, result = pcall(function()
+		return TextService:FilterStringAsync(text, player.UserId):GetNonChatStringForBroadcastAsync()
+	end)
+	return ok and result or nil
+end
+
+---------------------------------------------------------------- tools
+local function clearTools(player, keep)
+	for _, c in { player:FindFirstChildOfClass("Backpack") or false, player.Character or false } do
+		if c then
+			for _, t in c:GetChildren() do
+				local id = t:IsA("Tool") and t:GetAttribute("ToyId")
+				if id and id ~= keep then t:Destroy() end
+			end
+		end
+	end
+end
+
+local function makeTool(toy)
+	local tool = Instance.new("Tool")
+	tool.Name = toy.name
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool.ToolTip = "Tap to play!"
+	tool:SetAttribute("ToyId", toy.id)
+	tool:SetAttribute("Kind", toy.kind)
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.one * 0.4
+	handle.Transparency = 1
+	handle.CanCollide = false
+	handle.CanTouch = false
+	handle.Massless = true
+	handle.Parent = tool
+
+	local model = ToyBuilder.Build(toy)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then d.Anchored = false end
+	end
+	local w = Instance.new("Weld")
+	w.Name = "ToyWeld"
+	w.Part0 = handle
+	w.Part1 = model.PrimaryPart
+	-- the round Pop It root is turned on its side, so keep the root's own rotation
+	w.C0 = Config.HoldOffset[toy.kind] * model.PrimaryPart.CFrame
+	w.Parent = handle
+	model.Parent = tool
+	return tool
+end
+
+local function equip(player, data, toy)
+	clearTools(player)
+	data.equipped = toy.id
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then return end
+	local tool = makeTool(toy)
+	tool.Parent = backpack
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum and hum.Health > 0 then hum:EquipTool(tool) end
+end
+
+local function dropMissingTool(player, data)
+	if data.equipped ~= 0 and not Economy.FindToy(data, data.equipped) then
+		data.equipped = 0
+		clearTools(player)
+	end
+end
+
+---------------------------------------------------------------- requests
+local handlers = {}
+
+function handlers.Make(player, data, args, env)
+	if not near(player, data, "mix") then return false, "Go to the Mixing Table" end
+	local session = sessions[player]
+	if session.making or os.clock() - session.lastMake < Config.CRAFT_COOLDOWN then return false, "Still mixing..." end
+	local ok, why = Logic.CanMake(data, args, env)
+	if not ok then return false, why end
+	-- Filtering yields, so it happens before Logic.Make re-checks everything and charges in one go.
+	session.making = true
+	local fine, name = pcall(filterName, player, args.name)
+	session.making = false
+	if DataService.Get(player) ~= data then return false, "Still loading" end
+	local made, res = Logic.Make(data, args, envFor(player), fine and name or nil)
+	if not made then return false, res end
+	session.lastMake = os.clock()
+	equip(player, data, res.toy)
+	if res.toy.rarity >= 5 or res.toy.finish == "galaxy" then
+		Net:FireAllClients("Shout", ("%s made a %s %s!"):format(player.DisplayName, Economy.FullName(res.toy), Config.Kinds[res.toy.kind].name), Config.Rarities[res.toy.rarity].color)
+	end
+	return true, res
+end
+
+function handlers.Buy(player, data, args)
+	local shop = "mix"
+	if args.what == "dye" then shop = "color"
+	elseif args.what == "ingredient" then shop = args.id end
+	if type(shop) ~= "string" or not near(player, data, shop) then return false, "Walk closer to the shop" end
+	return Logic.Buy(data, args)
+end
+
+function handlers.Equip(player, data, args)
+	local toy = Economy.FindToy(data, args.id)
+	if not toy then return false, "Toy not found" end
+	equip(player, data, toy)
+	return true
+end
+
+function handlers.Sell(player, data, args, env)
+	if not near(player, data, "sell") then return false, "Go to the Sell Stand" end
+	return Logic.Sell(data, args, env)
+end
+
+function handlers.SellAll(player, data, args, env)
+	if not near(player, data, "sell") then return false, "Go to the Sell Stand" end
+	return Logic.SellAll(data, args, env)
+end
+
+function handlers.Fuse(player, data, args)
+	local ok, res = Logic.Fuse(data, args)
+	if ok then equip(player, data, res.toy) end
+	return ok, res
+end
+
+function handlers.Upgrade(player, data, args)
+	local ok, res = Logic.Upgrade(data, args)
+	local hum = ok and args.id == "speed" and player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then hum.WalkSpeed = Economy.WalkSpeed(data) end
+	return ok, res
+end
+
+function handlers.Rebirth(player, data)
+	local ok, res = Logic.Rebirth(data)
+	if ok then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum.WalkSpeed = Economy.WalkSpeed(data) end
+		Net:FireAllClients("Shout", ("%s reached Rebirth %d!"):format(player.DisplayName, res), Color3.fromRGB(255, 200, 60))
+	end
+	return ok, res
+end
+
+function handlers.Travel(player, _, args)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then return false, "Try again in a moment" end
+	local cf = args.to == "home" and PlotService.HomeCFrame(player)
+	if args.to == "shops" then cf = CFrame.new(0, 3.5, -20) end
+	if not cf then return false, "No factory plot free on this server" end
+	hum.Sit = false
+	char:PivotTo(cf)
+	return true
+end
+
+function handlers.Redeem(_, data, args, env) return Logic.Redeem(data, args, env, Codes) end
+function handlers.Get() return true end
+
+for _, name in { "Lock", "Load", "LoadBest", "BuyLine", "LevelLine", "ClaimQuest", "ClaimAchievement", "ClaimGift", "Setting" } do
+	handlers[name] = function(_, data, args, env) return Logic[name](data, args, env) end
+end
+
+Ask.OnServerInvoke = function(player, action, args)
+	local session = sessions[player]
+	if type(action) ~= "string" or type(args) ~= "table" or not handlers[action] then return false, "Bad request" end
+	if not session then return false, "Still loading" end
+	-- token bucket: quick bursts of taps are fine, floods are not
+	local now = os.clock()
+	session.tokens = math.min(12, session.tokens + (now - session.tokenTime) * 7)
+	session.tokenTime = now
+	if session.tokens < 1 then return false, "Slow down" end
+	session.tokens -= 1
+	local data = DataService.Get(player)
+	if not data then return false, "Still loading" end
+	local fine, ok, res = pcall(handlers[action], player, data, args, envFor(player))
+	if not fine then
+		warn("[FidgetFactory] " .. action .. " error: " .. tostring(ok))
+		return false, "Something went wrong"
+	end
+	dropMissingTool(player, data)
+	push(player)
+	return ok, res
+end
+
+Net.OnServerEvent:Connect(function(player, action)
+	local session = sessions[player]
+	if action ~= "Play" or not session then return end
+	local now = os.clock()
+	local gap = now - session.lastPlay
+	if gap < Config.PLAY_COOLDOWN then return end
+	local data = DataService.Get(player)
+	local tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
+	local toy = data and tool and Economy.FindToy(data, tool:GetAttribute("ToyId"))
+	if not toy then return end
+	session.lastPlay = now
+	session.combo = gap <= Config.COMBO_WINDOW and math.min(session.combo + 1, Config.COMBO_MAX) or 0
+	local reward = Logic.Play(data, toy, session.combo, envFor(player))
+	Net:FireClient(player, "Coins", data.coins, reward, session.combo, data.stats)
+	for _, other in Players:GetPlayers() do
+		if other ~= player then Net:FireClient(other, "Fx", player, toy.kind) end
+	end
+end)
+
+---------------------------------------------------------------- world
+local world = workspace:FindFirstChild("World")
+if not world then
+	world = WorldBuilder.Build()
+	world.Parent = workspace
+end
+for _, shop in Config.Shops do
+	world.Shops[shop.id].Counter.ProximityPrompt.Triggered:Connect(function(player)
+		if DataService.Get(player) then Net:FireClient(player, "Open", shop.id) end
+	end)
+end
+PlotService.Setup(world.Plots, function(player, line) Net:FireClient(player, "Open", "factory", line) end)
+
+---------------------------------------------------------------- players
+local function checkPasses(player)
+	for key, pass in Config.Passes do
+		if pass.id ~= 0 then
+			local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)
+			if ok and owns and sessions[player] then sessions[player].passes[key] = true end
+		end
+	end
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, bought)
+	for key, pass in Config.Passes do
+		if bought and pass.id ~= 0 and pass.id == id and sessions[player] then
+			sessions[player].passes[key] = true
+			push(player)
+		end
+	end
+end)
+
+local function onCharacter(player, char)
+	local data = DataService.Get(player)
+	local hum = char:WaitForChild("Humanoid", 10)
+	if not data or not hum then return end
+	hum.WalkSpeed = Economy.WalkSpeed(data)
+	local toy = Economy.FindToy(data, data.equipped)
+	if toy then
+		player:WaitForChild("Backpack", 10)
+		task.wait(0.2) -- let the rig finish assembling before putting something in its hand
+		if player.Character == char and DataService.Get(player) == data and Economy.FindToy(data, toy.id) then equip(player, data, toy) end
+	end
+end
+
+local function onPlayer(player)
+	if sessions[player] then return end
+	local session = { tokens = 12, tokenTime = os.clock(), lastPlay = 0, combo = 0, lastMake = 0, passes = {} }
+	sessions[player] = session
+	local data, reason = DataService.Load(player)
+	if not data then
+		if reason ~= "left" and player.Parent then
+			player:Kick(reason == "session_locked"
+				and "Your data is still open on another server. Please rejoin in a minute."
+				or "Couldn't load your data safely. Please rejoin.")
+		end
+		return
+	end
+	if not player.Parent then return DataService.Release(player) end
+	checkPasses(player)
+	if DataService.Get(player) ~= data then return end -- left while passes were checked
+
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local coins, rebirths = Instance.new("StringValue"), Instance.new("IntValue")
+	coins.Name, rebirths.Name = "Coins", "Rebirths"
+	coins.Parent, rebirths.Parent = stats, stats
+	stats.Parent = player
+
+	local env = envFor(player)
+	Logic.RollQuests(data, env)
+	local offline, away = Logic.Offline(data, env)
+	PlotService.Assign(player, data, session.passes.double)
+	push(player)
+	if offline > 0 then Net:FireClient(player, "Offline", offline, away) end
+	player.CharacterAdded:Connect(function(char) onCharacter(player, char) end)
+	if player.Character then onCharacter(player, player.Character) end
+end
+
+Players.PlayerAdded:Connect(onPlayer)
+for _, p in Players:GetPlayers() do task.spawn(onPlayer, p) end
+
+Players.PlayerRemoving:Connect(function(player)
+	PlotService.Release(player)
+	DataService.Release(player)
+	sessions[player] = nil
+end)
+
+---------------------------------------------------------------- loops
+task.spawn(function() -- factory income
+	local last = os.clock()
+	while true do
+		task.wait(1)
+		local now = os.clock()
+		local dt = math.min(now - last, 5)
+		last = now
+		for _, player in Players:GetPlayers() do
+			local data = DataService.Get(player)
+			if data and player:FindFirstChild("leaderstats") then
+				local env = envFor(player)
+				local gained = Logic.Tick(data, dt, env)
+				if gained > 0 then
+					Net:FireClient(player, "Tick", data.coins, data.stats)
+					player.leaderstats.Coins.Value = Economy.Format(data.coins)
+				end
+				if Logic.RollQuests(data, env) then push(player) end
+			end
+		end
+	end
+end)
+
+task.spawn(function() -- server-wide events
+	while true do
+		task.wait(Config.EVENT_EVERY - Config.EVENT_LENGTH)
+		event = Config.Events[rng:NextInteger(1, #Config.Events)]
+		Shared:SetAttribute("EventEnds", workspace:GetServerTimeNow() + Config.EVENT_LENGTH)
+		Shared:SetAttribute("Event", event.id)
+		task.wait(Config.EVENT_LENGTH)
+		event = nil
+		Shared:SetAttribute("Event", nil)
+	end
+end)
+
+local function setRow(face, i, value)
+	face.SurfaceGui["Row" .. i].Text = value or ""
+end
+
+task.spawn(function() -- this server's board
+	while true do
+		local rows = {}
+		for _, p in Players:GetPlayers() do
+			local data = DataService.Get(p)
+			if data then table.insert(rows, { p.DisplayName, data.rebirths, data.coins }) end
+		end
+		table.sort(rows, function(a, b)
+			if a[2] == b[2] then return a[3] > b[3] end
+			return a[2] > b[2]
+		end)
+		for i = 1, 10 do
+			setRow(world.Boards.Rebirths, i, rows[i] and ("%d. %s   🔄%d   🪙%s"):format(i, rows[i][1], rows[i][2], Economy.Format(rows[i][3])))
+		end
+		task.wait(10)
+	end
+end)
+
+task.spawn(function() -- all-time board
+	if DataService.Mock then return setRow(world.Boards.Earned, 1, "Saving is off in this test") end
+	local suffix = game:GetService("RunService"):IsStudio() and "_Studio" or ""
+	local store = DataStoreService:GetOrderedDataStore(Config.BOARD_STORE .. suffix)
+	local names = {}
+	task.wait(15)
+	while true do
+		for _, p in Players:GetPlayers() do
+			local data = DataService.Get(p)
+			if data then
+				-- ordered stores hold whole numbers only, so cap below 2^53
+				pcall(store.SetAsync, store, tostring(p.UserId), math.floor(math.min(data.stats.earned, 9e15)))
+			end
+		end
+		local ok, page = pcall(function() return store:GetSortedAsync(false, 10):GetCurrentPage() end)
+		if ok then
+			for i = 1, 10 do
+				local entry = page[i]
+				if entry then
+					local id = tonumber(entry.key)
+					if not names[id] then
+						local fine, name = pcall(Players.GetNameFromUserIdAsync, Players, id)
+						names[id] = fine and name or nil
+					end
+					setRow(world.Boards.Earned, i, ("%d. %s   🪙%s"):format(i, names[id] or "Player", Economy.Format(entry.value)))
+				else
+					setRow(world.Boards.Earned, i, nil)
+				end
+			end
+		end
+		task.wait(Config.BOARD_SECONDS)
+	end
+end)

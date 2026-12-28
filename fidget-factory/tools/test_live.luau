@@ -1,0 +1,213 @@
+-- lune run tools/test_live   ->  the real server and client scripts playing together
+local roblox = require("@lune/roblox")
+local task = require("@lune/task")
+local process = require("@lune/process")
+local Env = require("./env")
+Env.fast = true
+
+local passed, failed = 0, 0
+local function check(name, ok, extra)
+	if ok then passed += 1 else failed += 1; print("FAIL  " .. name .. (extra ~= nil and "  -> " .. tostring(extra) or "")) end
+end
+
+local slime = { kind = "slime", opt = "Glossy", color = "bubblegum", addin = "none" }
+---------------------------------------------------------------- live session
+local function session()
+local Instance, CFrame = roblox.Instance, roblox.CFrame
+local live = Env.new()
+local lshared, lserver, main, client = Env.install(live.game, ".")
+local Players = live.game:GetService("Players")
+local STORE = "SquishLab_Players_v1_Studio"
+local function newPlayer(id)
+	local p = Instance.new("Player")
+	p.Name = "Player" .. id
+	p.UserId = id
+	for _, n in { "Backpack", "PlayerGui" } do local c = Instance.new(n == "Backpack" and "Backpack" or "Folder"); c.Name = n; c.Parent = p end
+	local char = Instance.new("Model")
+	char.Name = p.Name
+	for _, n in { "HumanoidRootPart" } do local r = Instance.new("Part"); r.Name = n; r.Parent = char; char.PrimaryPart = r end
+	local hum = Instance.new("Humanoid")
+	hum.Health = 100
+	hum.Parent = char
+	char.Parent = live.workspace
+	p.Parent = Players
+	p.Character = char
+	return p
+end
+local function noErrors(when)
+	for _, e in Env.errors do print("  script error: " .. e) end
+	check("no script errors " .. when, #Env.errors == 0)
+	table.clear(Env.errors)
+end
+
+live.run(main, "Main")
+local me = newPlayer(101)
+Env.player = me
+Players.LocalPlayer = me
+local cam = Instance.new("Camera")
+cam.CFrame = CFrame.new(-62, 20, 6)
+live.workspace.CurrentCamera = cam
+live.env.task.spawn(function() live.run(client, "Client") end)
+Env.sig(Players, "PlayerAdded"):Fire(me)
+task.wait(0.6)
+noErrors("on join")
+
+local Data = live.require(lserver.DataService)
+local data = Data.Get(me)
+check("data loaded", data ~= nil)
+check("save locked while playing", Env.stores[STORE]["player_101"].lock ~= nil)
+local gui = me.PlayerGui.FidgetHud
+check("HUD built", gui.Root.Coins ~= nil)
+check("plot assigned", live.workspace.World.Plots.Plot1.OwnerSign.SurfaceGui.Owner.Text == "Player101's Fidget Factory")
+
+local ask = lshared.Ask
+local function goTo(id) me.Character.PrimaryPart.CFrame = live.require(lshared.Config).ShopCFrame(id) end
+local function click(b) Env.sig(b, "Activated"):Fire() end
+local function find(root, text)
+	for _, d in root:GetDescendants() do
+		if d:IsA("TextButton") and d:FindFirstChild("Label") and d.Label.Text:find(text, 1, true) and d.Visible then return d end
+	end
+	return nil
+end
+local panels = me.PlayerGui.FidgetPanels.Root
+
+goTo("glue")
+local ok, why = ask:InvokeServer("Make", slime)
+check("crafting needs the table", not ok and why == "Go to the Mixing Table", why)
+
+goTo("mix")
+Env.sig(live.workspace.World.Shops.mix.Counter.ProximityPrompt, "Triggered"):Fire(me)
+task.wait(0.05)
+check("stand opens its menu", panels.mix.Visible)
+-- double submit during the text filter's yield: v1 could charge or make twice
+Env.filterDelay = 0.15
+data.inv = { glue = 5, activator = 5, dyes = { bubblegum = 5 } }
+local oks = 0
+for _ = 1, 5 do
+	task.spawn(function() if ask:InvokeServer("Make", { kind = "slime", opt = "Glossy", color = "bubblegum", addin = "none", name = "Goo 🧸🧸" }) then oks += 1 end end)
+end
+task.wait(0.4)
+check("double submit makes one toy", oks == 1 and #data.toys == 1, oks)
+check("emoji name survives", data.toys[1].name == "Goo 🧸🧸", data.toys[1].name)
+Env.filterDelay = 0
+check("toy equipped", me.Character:FindFirstChildOfClass("Tool") ~= nil)
+task.wait(1.3)
+click(find(panels.mix, "Mix!"))
+task.wait(1.2)
+check("client mix button works", #data.toys == 2)
+local reveal = me.PlayerGui.FidgetTop.Root.Reveal
+check("reveal shown", reveal.Visible)
+click(find(reveal, "Put in factory"))
+task.wait(0.1)
+check("toy loaded from reveal", data.lines[1].toy == 2, data.lines[1].toy)
+check("belt visuals running", (function() Env.sig(live.game:GetService("RunService"), "RenderStepped"):Fire(1 / 60); task.wait(0.05); return #live.workspace.FidgetBelts:GetChildren() == 4 end)(), #live.workspace.FidgetBelts:GetChildren())
+noErrors("while crafting")
+
+local coins = data.coins
+task.wait(1)
+check("factory earns", data.coins > coins)
+
+local tool = me.Character:FindFirstChildOfClass("Tool")
+coins = data.stats.plays
+for _ = 1, 40 do lshared.Net:FireServer("Play") end
+task.wait(0.05)
+check("play spam pays once", data.stats.plays == coins + 1, data.stats.plays - coins)
+Env.sig(tool, "Activated"):Fire(); Env.sig(tool, "Deactivated"):Fire()
+
+local slowed = 0
+for _ = 1, 60 do local _, m = ask:InvokeServer("Get", {}); if m == "Slow down" then slowed += 1 end end
+check("request floods are limited", slowed > 40, slowed)
+task.wait(2)
+for _, junk in { { nil, nil }, { "Make", nil }, { "__index", {} }, { 5, {} }, { "Travel", { to = {} } } } do
+	check("junk request refused", not ask:InvokeServer(junk[1], junk[2]))
+end
+
+data.coins = 1e9
+data.owned.kinds = { popit = true, cube = true, orb = true }
+for i, kind in { "slime", "squishy", "spinner", "popit", "cube", "orb", "squishy", "squishy" } do
+	table.insert(data.toys, { id = 100 + i, kind = kind, opt = live.require(lshared.Config).Kinds[kind].options[2], color = "sky", addin = "none", name = kind .. i, rarity = i % 7 + 1, finish = i == 4 and "golden" or "normal" })
+end
+data.nextId = 200
+local UIlib = live.require(client.UI)
+for _, name in { "mix", "toys", "factory", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do
+	UIlib.Open(name)
+	ask:InvokeServer("Get", {})
+	task.wait(0.16)
+	check("panel opens: " .. name, panels[name].Visible)
+end
+for _, id in { "color", "glue", "activator" } do UIlib.Open("shop", id); task.wait(0.02) end
+check("one panel at a time", (function() local n = 0; for _, c in panels:GetChildren() do if c.Name ~= "Dim" and c:IsA("Frame") and c.Visible then n += 1 end end; return n == 1 end)())
+noErrors("opening every panel")
+
+UIlib.Open("upgrades")
+for _ = 1, 3 do click(find(panels.upgrades.Body.ScrollingFrame.speed, "Buy")); task.wait(0.2) end
+check("upgrade buttons work", data.upgrades.speed == 3 and me.Character.Humanoid.WalkSpeed == 22.5, data.upgrades.speed)
+UIlib.Open("factory")
+for _ = 1, 5 do click(find(panels.factory, "Unlock")); task.wait(0.2) end
+check("all six lines unlocked", #data.lines == 6, #data.lines)
+click(find(panels.factory, "Use best toys"))
+task.wait(0.2)
+Env.sig(live.game:GetService("RunService"), "RenderStepped"):Fire(1 / 60)
+task.wait(0.1)
+noErrors("running all toy kinds on belts")
+for _, id in { 101, 102, 103, 104, 105, 106 } do -- play every kind in hand
+	ask:InvokeServer("Equip", { id = id })
+	task.wait(0.05)
+	local t = me.Character:FindFirstChildOfClass("Tool")
+	Env.sig(me.Character, "ChildAdded"):Fire(t)
+	task.wait(0.05)
+	for _ = 1, 12 do Env.sig(t, "Activated"):Fire(); Env.sig(t, "Deactivated"):Fire() end
+	task.wait(0.2)
+end
+noErrors("playing with every toy")
+lshared.Net.OnClientEvent:Fire("Offline", 5000, 7300)
+lshared.Net.OnClientEvent:Fire("Shout", "Someone made a Secret Orb!", roblox.Color3.new(1, 0, 0))
+lshared:SetAttribute("Event", "rush"); lshared:SetAttribute("EventEnds", os.time() + 50)
+Env.sig(lshared, "attr_Event"):Fire()
+task.wait(0.1)
+noErrors("on messages")
+
+---------------------------------------------------------------- saving
+task.wait(1)
+data.coins = 4242
+local snap = #data.toys
+Env.storeDelay = 0.3
+me.Parent = nil
+Env.sig(Players, "PlayerRemoving"):Fire(me)
+data = nil
+local back = newPlayer(101) -- instant rejoin while the old save is still being written
+Env.player = back
+Env.sig(Players, "PlayerAdded"):Fire(back)
+task.wait(1.2)
+Env.storeDelay = 0
+local again = Data.Get(back)
+check("quick rejoin keeps latest progress", again and #again.toys == snap and again.coins >= 4242 and again.coins < 1e9, again and again.coins)
+
+local other = newPlayer(202)
+Env.stores[STORE]["player_202"] = { version = 2, coins = 9, lock = { job = "another-server", t = os.time() } }
+local loaded, reason
+task.spawn(function() loaded, reason = Data.Load(other) end)
+task.wait(0.5)
+check("locked save is refused, untouched", loaded == nil and reason == "session_locked" and Env.stores[STORE]["player_202"].coins == 9, reason)
+Env.failStores = 1e6 -- a full outage: every call fails
+local third = newPlayer(303)
+Env.sig(Players, "PlayerAdded"):Fire(third)
+task.wait(0.5)
+Env.failStores = 0
+check("outage kicks instead of wiping data", Env.bag(third).kicked ~= nil and Data.Get(third) == nil and Env.stores[STORE]["player_303"] == nil)
+Env.stores[STORE]["player_101"].lock = { job = "thief", t = os.time() }
+Env.stores[STORE]["player_101"].coins = 1
+Data.Release(back)
+check("never overwrites another server's data", Env.stores[STORE]["player_101"].coins == 1)
+Env.close()
+noErrors("at shutdown")
+
+end
+-- background loops keep running after an error, so always report and exit
+local fine, err = xpcall(session, function(e) return debug.traceback(tostring(e)) end)
+check("session ran to the end", fine, err)
+for _, e in Env.errors do print("  script error: " .. e) end
+for _, w in Env.warnings do if not fine or w:find(" error: ") then print("  warning: " .. w:sub(1, 500)) end end
+
+print(("%d passed, %d failed"):format(passed, failed))
+process.exit(failed == 0 and 0 or 1)

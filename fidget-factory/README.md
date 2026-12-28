@@ -1,0 +1,52 @@
+# Fidget Factory
+
+Design a toy, roll its rarity, then load it into your factory as the blueprint a machine mass-produces.
+Separate game: never install it into the Fruitbound place.
+
+## Play it
+Open `FidgetFactory.rbxl` in Roblox Studio and press Play. The map, scripts and lighting are already in it.
+Saving in Studio needs Game Settings > Security > Enable Studio Access to API Services. Without it the game still runs, unsaved.
+Studio uses its own save store, so testing never touches real players.
+
+To update the live game, publish this place over the old Squish Lab place. The save store name is unchanged, so v1 players
+keep coins, toys, supplies and unlocks. Set the server size to 8 (one factory per player).
+
+## What you need to fill in (`src/shared/Config.luau`)
+- `Icons`: upload the PNGs in `icons/` and paste the ids. Until then emoji are shown.
+- `Passes`: create the game passes and paste the ids. Id 0 hides a pass.
+- `Sounds.Music`: a track you have permission to use. Other sounds ship with Roblox.
+
+## Layout
+| Folder | Goes to |
+|---|---|
+| `src/shared` | ReplicatedStorage.FidgetFactory (config, formulas, toy models) |
+| `src/server` | ServerScriptService.FidgetServer (`Main` is the only server Script, `Logic` holds every rule) |
+| `src/client` | StarterPlayerScripts.FidgetClient |
+
+## Rebuild and test (needs [Lune](https://lune-org.github.io/docs))
+```
+lune run tools/build        # src -> FidgetFactory.rbxl (overwrites it, including map edits made in Studio)
+lune run tools/test_rules   # rules, hostile input, v1 migration, pacing
+lune run tools/test_live    # real server + client scripts against a simulated engine
+```
+The simulated engine checks logic, class, property and enum names. It does not replace playing in Studio and on a phone.
+
+## Decisions
+| Topic | Choice |
+|---|---|
+| A day | UTC day; missing one restarts the gift streak |
+| Full toy box | Crafting and the day 7 gift are refused, nothing is spent |
+| Offline income | 30% rate, up to 4 hours |
+| Rebirth | Resets coins, machines, upgrades. Keeps toys, unlocks, supplies, Toy Box, Toy Book |
+| Fusing | Uses the two cheapest matching toys, never locked or factory ones; stops at Mythic |
+| Robux | No pass changes luck, so crafting is never a paid random item. Odds are shown anyway |
+
+## What stops cheating
+| Attack | Stopped by |
+|---|---|
+| Double-submitting a craft | Name filtering (which waits) runs first; the check and the charge then happen together |
+| Fake ids, negative or NaN amounts, huge strings | Checked in `Logic`, covered by tests |
+| Request floods, auto-clickers | Token bucket on requests, 0.25 s limit on play rewards |
+| Server hopping or rejoining to duplicate | Session lock; a rejoin waits for the last save |
+| Save outage | Player is kicked instead of being given a blank save |
+| Edited client odds, prices, coins | The server computes all of them |
