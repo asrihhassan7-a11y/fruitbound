@@ -44,9 +44,11 @@ for i, b in {
 } do
 	hudButton(left, i, b[1], b[2], b[3], function() UI.Toggle(b[4]) end)
 end
-local right = new("Frame", { Name = "Right", Parent = hud, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 96), Size = UDim2.fromOffset(90, 190) }, { UI.Grid(90, 90, 10) })
-hudButton(right, 1, "Shops", "shop", UI.Pink, function() UI.Ask("Travel", { to = "shops" }) end)
-hudButton(right, 2, "Home", "home", UI.Orange, function() UI.Ask("Travel", { to = "home" }) end)
+local right = new("Frame", { Name = "Right", Parent = hud, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 96), Size = UDim2.fromOffset(194, 190) }, { UI.Grid(90, 90, 10) })
+hudButton(right, 1, "Orders", "gift", UI.Purple, function() UI.Toggle("orders") end)
+hudButton(right, 3, "Trade", "toys", UI.Blue, function() UI.Toggle("trade") end)
+hudButton(right, 2, "Shops", "shop", UI.Pink, function() UI.Ask("Travel", { to = "shops" }) end)
+hudButton(right, 4, "Home", "home", UI.Orange, function() UI.Ask("Travel", { to = "home" }) end)
 
 ---------------------------------------------------------------- event banner + combo
 local banner = new("Frame", { Name = "Event", Parent = hud, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 6), Size = UDim2.fromOffset(350, 78), Visible = false }, { UI.Corner(18), UI.Stroke(UI.Ink, 4) })
@@ -101,17 +103,19 @@ local function nextStep(data)
 		return ("Mix more toys! %d/3"):format(s.made), shopAt("mix")
 	end
 	if s.levels == 0 then return "Open Factory and upgrade a machine!" end
-	if s.sold == 0 then return "Sell a spare toy at the Sell Stand!", shopAt("sell") end
+	if s.sold == 0 and s.orders == 0 then return "Sell a spare toy at the Sell Stand!", shopAt("sell") end
+	if s.orders == 0 then return "Open Orders and make a toy for a customer!" end
 	return nil
 end
 
 ---------------------------------------------------------------- drawing
 local function refreshHud(data)
 	coinLabel.Text = Economy.Format(data.coins)
-	local boost = Store.Event() == "rush" and Config.EventById.rush.income or 1
+	local boost = Store.Boosts().income
 	rateLabel.Text = ("+%s/s from factory"):format(Economy.FormatRate(Economy.Income(data, data.passes.double) * boost))
 	badges.Goals.Visible = Panels.GoalsReady(data)
 	badges.Gift.Visible = Panels.GiftReady(data)
+	badges.Orders.Visible = Panels.OrderReady(data)
 	badges.Rebirth.Visible = data.coins >= Economy.RebirthCost(data.rebirths)
 	if Store.ready then
 		local text, at = nextStep(data)
@@ -160,9 +164,15 @@ end
 function on.Open(id, line)
 	if id == "mix" then UI.Open("mix")
 	elseif id == "sell" then UI.Open("toys", "sell")
+	elseif id == "orders" then UI.Open("orders")
 	elseif id == "factory" then UI.Open("factory", line)
 	else UI.Open("shop", id) end
 end
+on.Trade = Panels.Trade
+function on.TradeAsk(id, name)
+	UI.Question(name .. " wants to trade!", "Trade", Config.TRADE_TIMEOUT - 1, function() UI.Ask("TradeRequest", { id = id }) end)
+end
+function on.TradeCount(seconds) UI.Toast(("Trading in %d... change anything to stop"):format(seconds), UI.Purple) end
 on.Fx = ToyPlay.OtherPlayed
 function on.Shout(text, color) UI.Toast(text, color:Lerp(UI.Ink, 0.35)) end
 function on.Offline(coins, seconds)

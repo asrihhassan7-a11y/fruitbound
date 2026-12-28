@@ -61,6 +61,8 @@ check("HUD built", gui.Root.Coins ~= nil)
 check("plot assigned", live.workspace.World.Plots.Plot1.OwnerSign.SurfaceGui.Owner.Text == "Player101's Fidget Factory")
 
 local ask = lshared.Ask
+local Config, Economy = live.require(lshared.Config), live.require(lshared.Economy)
+Config.TRADE_COUNTDOWN = 0.4
 local function goTo(id) me.Character.PrimaryPart.CFrame = live.require(lshared.Config).ShopCFrame(id) end
 local function click(b) Env.sig(b, "Activated"):Fire() end
 local function find(root, text)
@@ -123,13 +125,13 @@ for _, junk in { { nil, nil }, { "Make", nil }, { "__index", {} }, { 5, {} }, { 
 end
 
 data.coins = 1e9
-data.owned.kinds = { popit = true, cube = true, orb = true }
-for i, kind in { "slime", "squishy", "spinner", "popit", "cube", "orb", "squishy", "squishy" } do
+data.owned.kinds = { popit = true, cube = true, orb = true, worm = true, slinky = true }
+for i, kind in { "slime", "squishy", "spinner", "popit", "cube", "orb", "worm", "slinky" } do
 	table.insert(data.toys, { id = 100 + i, kind = kind, opt = live.require(lshared.Config).Kinds[kind].options[2], color = "sky", addin = "none", name = kind .. i, rarity = i % 7 + 1, finish = i == 4 and "golden" or "normal" })
 end
 data.nextId = 200
 local UIlib = live.require(client.UI)
-for _, name in { "mix", "toys", "factory", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do
+for _, name in { "mix", "toys", "factory", "themes", "orders", "trade", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do
 	UIlib.Open(name)
 	ask:InvokeServer("Get", {})
 	task.wait(0.16)
@@ -150,7 +152,7 @@ task.wait(0.2)
 Env.sig(live.game:GetService("RunService"), "RenderStepped"):Fire(1 / 60)
 task.wait(0.1)
 noErrors("running all toy kinds on belts")
-for _, id in { 101, 102, 103, 104, 105, 106 } do -- play every kind in hand
+for _, id in { 101, 102, 103, 104, 105, 106, 107, 108 } do -- play every kind in hand
 	ask:InvokeServer("Equip", { id = id })
 	task.wait(0.05)
 	local t = me.Character:FindFirstChildOfClass("Tool")
@@ -166,6 +168,81 @@ lshared:SetAttribute("Event", "rush"); lshared:SetAttribute("EventEnds", os.time
 Env.sig(lshared, "attr_Event"):Fire()
 task.wait(0.1)
 noErrors("on messages")
+
+---------------------------------------------------------------- orders, themes, trading
+task.wait(1.5)
+data.lines = { { level = 3, toy = 0 } }
+data.orders = { { who = "Pip", kind = "cube", rarity = 1 }, { ready = os.time() + 99 }, { ready = os.time() + 99 } }
+ask:InvokeServer("Get", {})
+task.wait(0.05)
+UIlib.Open("orders")
+task.wait(0.05)
+click(find(panels.orders, "Give toy"))
+task.wait(0.1)
+check("order filled from its button", data.stats.orders == 1 and data.orders[1].ready ~= nil)
+data.orders[2] = { who = "Pip", kind = "squishy", rarity = 7, color = "gold" }
+ask:InvokeServer("Get", {})
+task.wait(0.05)
+click(find(panels.orders, "Make it"))
+task.wait(0.05)
+check("missing toy leads to the mixing table", panels.mix.Visible)
+
+local plot = live.workspace.World.Plots.Plot1
+local before = plot.Arch.Color
+data.owned.themes.ocean = true
+check("theme repaints the factory", (ask:InvokeServer("Theme", { id = "ocean" })) and plot.Arch.Color ~= before)
+ask:InvokeServer("Theme", { id = "classic" })
+check("classic restores the plot color", plot.Arch.Color == before)
+
+local pal = newPlayer(777)
+local inbox = {}
+local route = Env.toClient
+Env.toClient = function(r, player, kind, ...)
+	if player == pal then inbox[kind] = table.pack(...) else route(r, player, kind, ...) end
+end
+Env.sig(Players, "PlayerAdded"):Fire(pal)
+task.wait(0.3)
+local palData = Data.Get(pal)
+for i = 1, 2 do palData.toys[i] = { id = i, kind = "slime", opt = "Glossy", color = "lime", addin = "none", name = "Pal" .. i, rarity = 5, finish = "normal" } end
+palData.nextId = 3
+local function palAsk(...) return ask.OnServerInvoke(pal, ...) end
+task.wait(1)
+check("ask to trade", (ask:InvokeServer("TradeRequest", { id = 777 })) and inbox.TradeAsk ~= nil)
+check("accept opens both windows", (palAsk("TradeRequest", { id = 101 })) and inbox.Trade[1].with == "Player101")
+task.wait(0.05)
+check("trade window open", panels.trade.Visible)
+local give = data.toys[1].id
+local mineBefore, palBefore = #data.toys, #palData.toys
+check("live: locked toy type refused", data.toys[1].kind == "slime" and not ask:InvokeServer("TradeOffer", { id = 104 }))
+ask:InvokeServer("TradeOffer", { id = give })
+palAsk("TradeOffer", { id = 1 })
+ask:InvokeServer("TradeReady", {})
+palAsk("TradeReady", {})
+palAsk("TradeOffer", { id = 1 }) -- the classic scam: pull the toy out during the countdown
+task.wait(Config.TRADE_COUNTDOWN + 0.2)
+check("changing an offer stops the countdown", #data.toys == mineBefore and #palData.toys == palBefore and data.stats.trades == 0)
+palAsk("TradeOffer", { id = 1 })
+ask:InvokeServer("TradeReady", {})
+palAsk("TradeReady", {})
+task.wait(Config.TRADE_COUNTDOWN + 0.2)
+check("trade completes", data.stats.trades == 1 and palData.stats.trades == 1 and Economy.FindToy(data, give) == nil and Economy.FindToy(palData, 1) == nil)
+check("both saved right away", Env.stores[STORE]["player_777"].stats.trades == 1 and Env.stores[STORE]["player_101"].stats.trades == 1)
+check("friend bonus", Economy.Boosts(data, nil, os.time(), 1).income == 1.1)
+ask:InvokeServer("TradeRequest", { id = 777 })
+palAsk("TradeRequest", { id = 101 })
+local sold = palData.toys[1].id
+palAsk("TradeOffer", { id = sold })
+palData.toys = {} -- the toy disappears by any other route before the swap
+ask:InvokeServer("TradeReady", {})
+palAsk("TradeReady", {})
+local count = #data.toys
+task.wait(Config.TRADE_COUNTDOWN + 0.2)
+check("vanished toy can't be traded", #data.toys == count and data.stats.trades == 1)
+pal.Parent = nil
+Env.sig(Players, "PlayerRemoving"):Fire(pal)
+Env.toClient = route
+check("funnel steps logged in order", Env.funnel[1] == "1 Joined" and Env.funnel[2] == "2 Made a toy", table.concat(Env.funnel, ","))
+noErrors("with orders, themes and trades")
 
 ---------------------------------------------------------------- saving
 task.wait(1)
@@ -199,7 +276,16 @@ Env.stores[STORE]["player_101"].lock = { job = "thief", t = os.time() }
 Env.stores[STORE]["player_101"].coins = 1
 Data.Release(back)
 check("never overwrites another server's data", Env.stores[STORE]["player_101"].coins == 1)
+-- shutdown while a leaving player's save is still being written must wait for it
+local last = newPlayer(404)
+Env.sig(Players, "PlayerAdded"):Fire(last)
+task.wait(0.3)
+Data.Get(last).coins = 55555
+Env.storeDelay = 0.4
+last.Parent = nil
+Env.sig(Players, "PlayerRemoving"):Fire(last)
 Env.close()
+check("shutdown waits for saves in flight", Env.stores[STORE]["player_404"].coins >= 55555 and Env.stores[STORE]["player_404"].lock == nil, Env.stores[STORE]["player_404"].coins)
 noErrors("at shutdown")
 
 end

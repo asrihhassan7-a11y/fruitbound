@@ -57,7 +57,7 @@ Config.Emoji = {
 }
 
 ---------------------------------------------------------------- toys
-Config.KindOrder = { "slime", "squishy", "spinner", "popit", "cube", "orb" }
+Config.KindOrder = { "slime", "squishy", "spinner", "popit", "cube", "orb", "worm", "slinky" }
 Config.Kinds = {
 	slime = { name = "Slime", cost = 0, sell = 25, unlock = 0, options = { "Glossy", "Clear", "Matte", "Glow" }, verb = "Squish" },
 	squishy = { name = "Squishy", cost = 25, sell = 45, unlock = 0, options = { "Bun", "Block", "Mochi", "Kitty" }, verb = "Squish" },
@@ -65,6 +65,9 @@ Config.Kinds = {
 	popit = { name = "Pop It", cost = 180, sell = 240, unlock = 5000, options = { "Square", "Round", "Tall" }, verb = "Pop" },
 	cube = { name = "Fidget Cube", cost = 900, sell = 1100, unlock = 250000, options = { "Classic", "Dice", "Puzzle" }, verb = "Click" },
 	orb = { name = "Plasma Orb", cost = 5500, sell = 6500, unlock = 15000000, options = { "Plasma", "Saturn", "Atom" }, verb = "Charge" },
+	-- `rebirths` = how many rebirths before the unlock can even be bought
+	worm = { name = "Worm", cost = 36000, sell = 42000, unlock = 400000000, rebirths = 1, options = { "Wiggly", "Curly", "Striped" }, verb = "Stretch" },
+	slinky = { name = "Springy", cost = 220000, sell = 260000, unlock = 8000000000, rebirths = 2, options = { "Arch", "Tower", "Twist" }, verb = "Bounce" },
 }
 
 Config.Ingredients = {
@@ -90,13 +93,13 @@ Config.Colors = {
 
 -- kinds = which toys can use it; unlocked once, kept forever
 Config.AddIns = {
-	{ id = "none", name = "None", price = 0, mult = 1, kinds = { slime = true, squishy = true, spinner = true, popit = true, cube = true, orb = true } },
-	{ id = "glitter", name = "Glitter", price = 60, mult = 1.15, kinds = { slime = true, squishy = true, popit = true, orb = true } },
+	{ id = "none", name = "None", price = 0, mult = 1, kinds = { slime = true, squishy = true, spinner = true, popit = true, cube = true, orb = true, worm = true, slinky = true } },
+	{ id = "glitter", name = "Glitter", price = 60, mult = 1.15, kinds = { slime = true, squishy = true, popit = true, orb = true, worm = true, slinky = true } },
 	{ id = "foam", name = "Foam Beads", price = 120, mult = 1.2, kinds = { slime = true } },
-	{ id = "sprinkles", name = "Sprinkles", price = 120, mult = 1.2, kinds = { slime = true, squishy = true } },
-	{ id = "led", name = "LED Lights", price = 600, mult = 1.35, kinds = { spinner = true, popit = true, cube = true } },
-	{ id = "stars", name = "Star Sparkle", price = 3000, mult = 1.4, kinds = { slime = true, squishy = true, spinner = true, cube = true, orb = true } },
-	{ id = "rainbow", name = "Rainbow", price = 25000, mult = 1.6, kinds = { squishy = true, spinner = true, popit = true, cube = true, orb = true } },
+	{ id = "sprinkles", name = "Sprinkles", price = 120, mult = 1.2, kinds = { slime = true, squishy = true, worm = true } },
+	{ id = "led", name = "LED Lights", price = 600, mult = 1.35, kinds = { spinner = true, popit = true, cube = true, slinky = true } },
+	{ id = "stars", name = "Star Sparkle", price = 3000, mult = 1.4, kinds = { slime = true, squishy = true, spinner = true, cube = true, orb = true, worm = true, slinky = true } },
+	{ id = "rainbow", name = "Rainbow", price = 25000, mult = 1.6, kinds = { squishy = true, spinner = true, popit = true, cube = true, orb = true, worm = true, slinky = true } },
 }
 
 -- weight = base odds, mult = value multiplier. Luck scales Rare and above.
@@ -149,6 +152,8 @@ Config.Quests = {
 	{ id = "sell6", stat = "sold", goal = 6, text = "Sell 6 toys" },
 	{ id = "rare2", stat = "rares", goal = 2, text = "Make 2 Rare or better toys" },
 	{ id = "fuse1", stat = "fused", goal = 1, text = "Fuse toys once" },
+	{ id = "order3", stat = "orders", goal = 3, text = "Fill 3 customer orders" },
+	{ id = "order6", stat = "orders", goal = 6, text = "Fill 6 customer orders" },
 	{ id = "level10", stat = "levels", goal = 10, text = "Upgrade machines 10 times" },
 }
 Config.Achievements = {
@@ -157,6 +162,7 @@ Config.Achievements = {
 	{ id = "sold", stat = "sold", text = "Sell %s toys", tiers = { 5, 50, 250, 1000, 5000 } },
 	{ id = "earned", stat = "earned", text = "Earn %s coins", tiers = { 1e3, 1e5, 1e7, 1e9, 1e12 } },
 	{ id = "rares", stat = "rares", text = "Make %s Rare+ toys", tiers = { 1, 10, 50, 250, 1000 } },
+	{ id = "orders", stat = "orders", text = "Fill %s orders", tiers = { 1, 15, 75, 300, 1000 } },
 	{ id = "fused", stat = "fused", text = "Fuse %s times", tiers = { 1, 10, 50, 200, 1000 } },
 }
 Config.AchievementCoins = { 100, 1000, 15000, 250000, 5000000 }
@@ -174,6 +180,45 @@ Config.Gifts = {
 	{ text = "Epic Toy", toy = 4 },
 }
 
+---------------------------------------------------------------- customer orders + potions
+Config.ORDER_COUNT = 3
+Config.ORDER_WAIT = 120 -- seconds until a filled order is replaced
+Config.ORDER_SKIP_WAIT = 150
+Config.ORDER_MULT = 4 -- an order pays this many times a matching toy's value
+Config.ORDER_SECONDS = 15 -- plus this much factory income
+Config.ORDER_POTION = 0.15 -- chance of a potion on top
+Config.OrderRarity = { 0.55, 0.3, 0.15 } -- Common, Uncommon, Rare
+Config.Customers = { "Pip", "Mochi", "Bubbles", "Waffles", "Biscuit", "Noodle", "Pickle", "Sprout", "Doodle", "Peanut", "Jelly", "Marble" }
+
+Config.POTION_SECONDS = 600
+Config.POTION_MAX = 3600 -- stacked time per potion
+Config.PotionOrder = { "luck", "income", "play" }
+Config.Potions = {
+	luck = { name = "Lucky Potion", desc = "1.5x luck", mult = 1.5, icon = "star", color = Color3.fromRGB(80, 200, 110) },
+	income = { name = "Turbo Potion", desc = "2x factory", mult = 2, icon = "factory", color = Color3.fromRGB(255, 140, 60) },
+	play = { name = "Tickle Potion", desc = "2x tap coins", mult = 2, icon = "toys", color = Color3.fromRGB(220, 90, 220) },
+}
+Config.FRIEND_BONUS = 0.1 -- factory income per friend in the server
+Config.FRIEND_MAX = 5
+
+Config.TRADE_SLOTS = 6
+Config.TRADE_COUNTDOWN = 3
+Config.TRADE_TIMEOUT = 20 -- seconds a request stays open
+
+---------------------------------------------------------------- factory looks (main = nil keeps the plot's own color)
+Config.Themes = {
+	{ id = "classic", name = "Classic", price = 0 },
+	{ id = "candy", name = "Candy Shop", price = 25000, main = Color3.fromRGB(255, 125, 185), floor = Color3.fromRGB(255, 240, 248), accent = Color3.fromRGB(130, 220, 235) },
+	{ id = "ocean", name = "Deep Ocean", price = 400000, main = Color3.fromRGB(45, 120, 210), floor = Color3.fromRGB(205, 238, 255), accent = Color3.fromRGB(95, 230, 215) },
+	{ id = "jungle", name = "Jungle", price = 5000000, main = Color3.fromRGB(70, 150, 80), floor = Color3.fromRGB(232, 244, 205), accent = Color3.fromRGB(185, 125, 70) },
+	{ id = "lava", name = "Lava Works", price = 100000000, rebirths = 1, main = Color3.fromRGB(70, 50, 60), floor = Color3.fromRGB(110, 85, 92), accent = Color3.fromRGB(255, 105, 40), glow = true },
+	{ id = "space", name = "Space Station", price = 5000000000, rebirths = 2, main = Color3.fromRGB(50, 45, 95), floor = Color3.fromRGB(80, 75, 130), accent = Color3.fromRGB(175, 115, 255), glow = true },
+	{ id = "royal", name = "Royal Gold", price = 500000000000, rebirths = 3, main = Color3.fromRGB(250, 190, 50), floor = Color3.fromRGB(255, 248, 225), accent = Color3.fromRGB(150, 60, 170), glow = true },
+}
+
+-- Badge ids. 0 = skipped until you create the badge.
+Config.Badges = { firstToy = 0, legendary = 0, mythic = 0, secret = 0, rebirth = 0, trade = 0 }
+
 Config.EVENT_EVERY = 480
 Config.EVENT_LENGTH = 90
 Config.Events = {
@@ -188,10 +233,11 @@ Config.Shops = {
 	{ id = "activator", name = "Activator Shop", icon = "activator", color = Color3.fromRGB(125, 215, 95) },
 	{ id = "mix", name = "Mixing Table", icon = "craft", color = Color3.fromRGB(255, 105, 180) },
 	{ id = "color", name = "Color Shop", icon = "color", color = Color3.fromRGB(255, 195, 70) },
+	{ id = "orders", name = "Order Desk", icon = "book", color = Color3.fromRGB(150, 115, 245) },
 	{ id = "sell", name = "Sell Stand", icon = "sell", color = Color3.fromRGB(255, 150, 60) },
 }
 Config.SHOP_ROW = CFrame.new(0, 0, -36) -- row centre; stands face +Z, toward spawn
-Config.SHOP_SPACING = 18
+Config.SHOP_SPACING = 16.5
 Config.PLOT_COUNT = 8
 
 -- how a held toy sits relative to the invisible grip part
@@ -202,13 +248,16 @@ Config.HoldOffset = {
 	popit = CFrame.new(0, 0.4, -0.9),
 	cube = CFrame.new(0, 0.3, -1),
 	orb = CFrame.new(0, 0.8, -1.2),
+	worm = CFrame.new(0, 0.3, -1),
+	slinky = CFrame.new(0, 0.3, -1.1),
 }
 
 ---------------------------------------------------------------- lookups + self check
-Config.ColorById, Config.AddInById, Config.EventById, Config.QuestById = {}, {}, {}, {}
+Config.ColorById, Config.AddInById, Config.EventById, Config.QuestById, Config.ThemeById = {}, {}, {}, {}, {}
 for _, c in Config.Colors do Config.ColorById[c.id] = c end
 for _, a in Config.AddIns do Config.AddInById[a.id] = a end
 for _, e in Config.Events do Config.EventById[e.id] = e end
+for _, t in Config.Themes do Config.ThemeById[t.id] = t end
 for _, q in Config.Quests do Config.QuestById[q.id] = q end
 
 function Config.ShopCFrame(id)

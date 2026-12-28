@@ -92,12 +92,17 @@ UI.Open("mix")
 shot("mix_new")
 data.coins = 7.35e6
 data.stats.made, data.stats.plays, data.stats.sold, data.stats.earned, data.stats.rares, data.stats.levels = 31, 420, 12, 2.2e7, 6, 9
-data.owned = { kinds = { popit = true, cube = true }, addins = { glitter = true, led = true, foam = true } }
+data.rebirths = 1
+data.orders = { { who = "Mochi", kind = "cube", rarity = 2 }, { who = "Pip", kind = "squishy", color = "bubblegum", rarity = 3 }, { ready = os.time() + 40 } }
+data.potions = { luck = 2, income = 0, play = 1 }
+data.boosts.income = os.time() + 431
+data.owned = { themes = { candy = true, ocean = true }, kinds = { popit = true, cube = true, worm = true }, addins = { glitter = true, led = true, foam = true } }
 data.inv = { glue = 12, activator = 9, dyes = { bubblegum = 4, lime = 2, sky = 7, gold = 1, midnight = 3 } }
 data.upgrades = { luck = 7, sales = 4, play = 9, factory = 6, speed = 10, bag = 2 }
 data.lines = { { level = 14, toy = 5 }, { level = 11, toy = 4 }, { level = 8, toy = 2 }, { level = 1, toy = 0 } }
 local toys = { { "slime", "Glossy", "lime", "foam", 2 }, { "squishy", "Kitty", "bubblegum", "none", 4 }, { "spinner", "Tri", "sky", "led", 3 }, { "popit", "Square", "grape", "rainbow", 5 },
-	{ "cube", "Classic", "mint", "led", 5 }, { "orb", "Saturn", "cherry", "none", 6 }, { "popit", "Round", "peach", "none", 1 }, { "cube", "Dice", "ocean", "none", 2, "golden" }, { "squishy", "Bun", "lemon", "rainbow", 1 } }
+	{ "cube", "Classic", "mint", "led", 5 }, { "orb", "Saturn", "cherry", "none", 6 }, { "popit", "Round", "peach", "none", 1 }, { "cube", "Dice", "ocean", "none", 2, "golden" }, { "squishy", "Bun", "lemon", "rainbow", 1 },
+	{ "worm", "Wiggly", "lime", "sprinkles", 4 }, { "worm", "Curly", "bubblegum", "none", 3 }, { "slinky", "Arch", "sky", "rainbow", 6 }, { "slinky", "Twist", "grape", "none", 2 }, { "slinky", "Tower", "gold", "led", 7 } }
 data.toys = {}
 for i, t in toys do
 	data.toys[i] = { id = i, kind = t[1], opt = t[2], color = t[3], addin = t[4], rarity = t[5], finish = t[6] or "normal", name = t[3]:sub(1, 1):upper() .. t[3]:sub(2) .. " " .. Config.Kinds[t[1]].name, locked = i == 6 or nil }
@@ -107,10 +112,17 @@ UI.Open(nil)
 shared:SetAttribute("Event", "rush"); shared:SetAttribute("EventEnds", os.time() + 71)
 task.wait(0.1)
 shot("hud")
-for _, n in { "mix", "toys", "factory", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do UI.Open(n); shot(n) end
+for _, n in { "mix", "toys", "factory", "themes", "orders", "trade", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do UI.Open(n); shot(n) end
+ask:InvokeServer("Theme", { id = "ocean" })
 UI.Open("toys", "sell"); shot("sell")
 UI.Open("shop", "color"); shot("shop")
+live.require(client.Panels).Trade({ with = "Waffles", mine = { data.toys[7], data.toys[10] }, theirs = { data.toys[12], data.toys[6], data.toys[4] }, theirReady = true })
+shot("trading")
+live.require(client.Panels).Trade(nil)
 UI.Open(nil)
+UI.Question("Waffles wants to trade!", "Trade", 20, function() end)
+shot("ask")
+UI.Top.Question:Destroy()
 live.require(client.Panels).Reveal({ toy = data.toys[4], found = 6000 })
 shot("reveal")
 Env.sig(live.game:GetService("RunService"), "RenderStepped"):Fire(1 / 60)

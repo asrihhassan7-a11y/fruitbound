@@ -140,6 +140,40 @@ end
 
 function Economy.AchievementReward(tier) return Config.AchievementCoins[tier] end
 
+-- every temporary multiplier in one place: server event, potions, friends in the server
+function Economy.Boosts(data, event, now, friends)
+	local function potion(id) return (data.boosts[id] or 0) > now and Config.Potions[id].mult or 1 end
+	return {
+		luck = potion("luck") * (event and event.luck or 1),
+		income = potion("income") * (event and event.income or 1) * (1 + Config.FRIEND_BONUS * math.min(friends or 0, Config.FRIEND_MAX)),
+		play = potion("play") * (event and event.play or 1),
+	}
+end
+
+function Economy.OrderReward(data, order, double)
+	local value = Economy.Value({ kind = order.kind, color = order.color or "lime", addin = "none", rarity = order.rarity, finish = "normal" })
+	return math.floor(value * Config.ORDER_MULT * Economy.RebirthMult(data) * (double and 2 or 1) + Config.ORDER_SECONDS * Economy.Income(data, double))
+end
+
+function Economy.FitsOrder(data, order, toy)
+	return toy.kind == order.kind and toy.rarity >= order.rarity and (not order.color or toy.color == order.color)
+		and not toy.locked and not Economy.LineOf(data, toy.id)
+end
+
+-- cheapest toy that would fill the order
+function Economy.OrderMatch(data, order)
+	local best
+	for _, toy in data.toys do
+		if Economy.FitsOrder(data, order, toy) and (not best or Economy.Value(toy) < Economy.Value(best)) then best = toy end
+	end
+	return best
+end
+
+function Economy.KindOpen(data, id)
+	local kind = Config.Kinds[id]
+	return kind ~= nil and (kind.unlock == 0 or data.owned.kinds[id] == true)
+end
+
 -- streak the player would be on if they claimed now
 function Economy.GiftStreak(data, day)
 	if data.daily.day == day then return data.daily.streak, false end

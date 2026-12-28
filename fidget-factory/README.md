@@ -14,6 +14,7 @@ keep coins, toys, supplies and unlocks. Set the server size to 8 (one factory pe
 ## What you need to fill in (`src/shared/Config.luau`)
 - `Icons`: upload the PNGs in `icons/` and paste the ids. Until then emoji are shown.
 - `Passes`: create the game passes and paste the ids. Id 0 hides a pass.
+- `Badges`: create badges and paste the ids. Id 0 skips a badge.
 - `Sounds.Music`: a track you have permission to use. Other sounds ship with Roblox.
 
 ## Layout
@@ -39,6 +40,10 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Offline income | 30% rate, up to 4 hours |
 | Rebirth | Resets coins, machines, upgrades. Keeps toys, unlocks, supplies, Toy Box, Toy Book |
 | Fusing | Uses the two cheapest matching toys, never locked or factory ones; stops at Mythic |
+| Customer orders | 3 at a time, for your newest three toy types. The cheapest matching toy is handed over, never a locked or factory one |
+| Potions | Only from orders, never sold. 10 minutes each, stack to an hour, keep running while offline |
+| Trading | 6 toys a side. Any change clears both "Ready"s; 3 second countdown. You can only receive toy types you have unlocked |
+| Friends | +10% factory income per friend in the server, up to 5 |
 | Robux | No pass changes luck, so crafting is never a paid random item. Odds are shown anyway |
 
 ## What stops cheating
@@ -49,4 +54,6 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Request floods, auto-clickers | Token bucket on requests, 0.25 s limit on play rewards |
 | Server hopping or rejoining to duplicate | Session lock; a rejoin waits for the last save |
 | Save outage | Player is kicked instead of being given a blank save |
+| Pulling a toy out at the last second of a trade | Any change stops the countdown; everything is checked again at the swap |
+| Duplicating by trading | The swap moves both sides or neither, then both players save at once. If Roblox fails one of those two saves and the server also crashes, a copy or a loss is still possible |
 | Edited client odds, prices, coins | The server computes all of them |

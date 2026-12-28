@@ -108,6 +108,8 @@ end
 
 local function writeProfile(player, profile, release)
 	while profile.saving do task.wait(0.1) end
+	-- an autosave that queued behind the final save must not write (and re-lock) afterwards
+	if profile.released and not release then return false end
 	profile.saving = true
 	profile.data.lastSeen = os.time()
 	local snapshot = Logic.Copy(profile.data)
@@ -139,9 +141,15 @@ local function writeProfile(player, profile, release)
 	return ok and not lostLock
 end
 
+function DataService.Save(player)
+	local profile = profiles[player]
+	return profile ~= nil and not profile.released and writeProfile(player, profile, false)
+end
+
 function DataService.Release(player)
 	local profile = profiles[player]
-	if not profile then return end
+	-- shutdown and PlayerRemoving both land here; the first one owns the save
+	if not profile or releasing[profile.key] then return end
 	if not profile.released then
 		profile.released = true -- stops autosave and Get()
 		releasing[profile.key] = true
@@ -169,7 +177,7 @@ end)
 game:BindToClose(function()
 	for player in table.clone(profiles) do task.spawn(DataService.Release, player) end
 	local start = os.clock()
-	while next(profiles) and os.clock() - start < 25 do task.wait(0.1) end
+	while (next(profiles) or next(releasing)) and os.clock() - start < 25 do task.wait(0.1) end
 end)
 
 return DataService

@@ -32,7 +32,7 @@ function Logic.Default()
 	return {
 		version = Config.VERSION,
 		coins = Config.START_COINS,
-		owned = { addins = {}, kinds = {} },
+		owned = { addins = {}, kinds = {}, themes = {} },
 		inv = copy(Config.START_INV),
 		toys = {},
 		nextId = 1,
@@ -45,9 +45,13 @@ function Logic.Default()
 		ach = {},
 		daily = { day = 0, streak = 0 },
 		codes = {},
-		settings = { sfx = true, music = true, effects = true },
+		orders = {},
+		potions = { luck = 1, income = 0, play = 0 },
+		boosts = { luck = 0, income = 0, play = 0 },
+		theme = "classic",
+		settings = { sfx = true, music = true, effects = true, trades = true },
 		lastSeen = 0,
-		stats = { made = 0, plays = 0, sold = 0, earned = 0, fused = 0, rares = 0, levels = 0 },
+		stats = { made = 0, plays = 0, sold = 0, earned = 0, fused = 0, rares = 0, levels = 0, orders = 0, trades = 0 },
 	}
 end
 
@@ -91,7 +95,7 @@ end
 function Logic.CanMake(data, args, env)
 	local kind = Config.Kinds[args.kind]
 	if not kind then return false, "Unknown toy" end
-	if kind.unlock > 0 and not data.owned.kinds[args.kind] then return false, "Unlock " .. kind.name .. " first" end
+	if not Economy.KindOpen(data, args.kind) then return false, "Unlock " .. kind.name .. " first" end
 	if not table.find(kind.options, args.opt) then return false, "Pick a style" end
 	local color = Config.ColorById[args.color]
 	if not color then return false, "Pick a color" end
@@ -137,11 +141,14 @@ function Logic.Buy(data, args)
 		item, owned = Config.AddInById[args.id], data.owned.addins
 	elseif args.what == "kind" then
 		local kind = Config.Kinds[args.id]
-		item, owned = kind and { price = kind.unlock }, data.owned.kinds
+		item, owned = kind and { price = kind.unlock, rebirths = kind.rebirths }, data.owned.kinds
+	elseif args.what == "theme" then
+		item, owned = Config.ThemeById[args.id], data.owned.themes
 	end
 	if owned then
 		if not item then return false, "Unknown item" end
 		if item.price == 0 or owned[args.id] then return true end
+		if data.rebirths < (item.rebirths or 0) then return false, ("Reach Rebirth %d first"):format(item.rebirths) end
 		if data.coins < item.price then return false, need(item.price) end
 		data.coins -= item.price
 		owned[args.id] = true
@@ -401,7 +408,7 @@ function Logic.ClaimGift(data, _, env)
 	elseif gift.toy then
 		local kinds = {}
 		for _, k in Config.KindOrder do
-			if Config.Kinds[k].unlock == 0 or data.owned.kinds[k] then table.insert(kinds, k) end
+			if Economy.KindOpen(data, k) then table.insert(kinds, k) end
 		end
 		local kind = kinds[#kinds] -- the best toy they can make
 		local toy = { kind = kind, opt = Config.Kinds[kind].options[1], color = "gold", addin = "none",
@@ -426,6 +433,142 @@ function Logic.Redeem(data, args, env, codes)
 		end
 	end
 	return true, { coins = code.coins or 0, text = "Code redeemed!" }
+end
+
+---------------------------------------------------------------- orders, potions, themes
+local function newOrder(data, env)
+	local kinds = {}
+	for _, k in Config.KindOrder do
+		if Economy.KindOpen(data, k) then table.insert(kinds, k) end
+	end
+	-- only the newest three toys, so orders stay worth doing as the player grows
+	local kind = kinds[#kinds - math.floor(env.rng() * math.min(3, #kinds))]
+	local roll, rarity = env.rng(), 1
+	for i, p in Config.OrderRarity do
+		roll -= p
+		if roll < 0 then rarity = i break end
+	end
+	return {
+		who = Config.Customers[math.floor(env.rng() * #Config.Customers) + 1],
+		kind = kind, rarity = rarity,
+		color = env.rng() < 0.4 and Config.Colors[math.floor(env.rng() * 8) + 1].id or nil,
+	}
+end
+
+-- fills empty slots whose wait is over; returns true when something changed
+function Logic.RefreshOrders(data, env)
+	local changed = false
+	for i = 1, Config.ORDER_COUNT do
+		local o = data.orders[i]
+		if not o or (o.ready and env.now >= o.ready) then
+			data.orders[i] = newOrder(data, env)
+			changed = true
+		end
+	end
+	return changed
+end
+
+function Logic.FillOrder(data, args, env)
+	local order = type(args.slot) == "number" and data.orders[args.slot]
+	if not order or order.ready then return false, "Order not found" end
+	local toy = Economy.OrderMatch(data, order)
+	if not toy then return false, "You don't have a spare toy that matches" end
+	local reward = Economy.OrderReward(data, order, env.double)
+	table.remove(data.toys, table.find(data.toys, toy))
+	earn(data, reward)
+	data.stats.orders += 1
+	local potion
+	if env.rng() < Config.ORDER_POTION then
+		potion = Config.PotionOrder[math.floor(env.rng() * #Config.PotionOrder) + 1]
+		data.potions[potion] += 1
+	end
+	data.orders[args.slot] = { ready = env.now + Config.ORDER_WAIT }
+	return true, { coins = reward, potion = potion }
+end
+
+function Logic.SkipOrder(data, args, env)
+	local order = type(args.slot) == "number" and data.orders[args.slot]
+	if not order or order.ready then return false, "Order not found" end
+	data.orders[args.slot] = { ready = env.now + Config.ORDER_SKIP_WAIT }
+	return true
+end
+
+function Logic.Drink(data, args, env)
+	if type(args.id) ~= "string" or not Config.Potions[args.id] then return false, "Unknown potion" end
+	if data.potions[args.id] < 1 then return false, "Fill customer orders to find potions" end
+	local ends = math.max(data.boosts[args.id], env.now) + Config.POTION_SECONDS
+	if ends > env.now + Config.POTION_MAX then return false, "That's plenty for now!" end
+	data.potions[args.id] -= 1
+	data.boosts[args.id] = ends
+	return true
+end
+
+function Logic.Theme(data, args)
+	local theme = Config.ThemeById[args.id]
+	if not theme then return false, "Unknown theme" end
+	if theme.price > 0 and not data.owned.themes[args.id] then return false, "Unlock this theme first" end
+	data.theme = args.id
+	return true
+end
+
+---------------------------------------------------------------- trading
+function Logic.CanOffer(data, id)
+	local toy = Economy.FindToy(data, id)
+	if not toy then return false, "Toy not found" end
+	if toy.locked then return false, "Unlock this toy first" end
+	if Economy.LineOf(data, toy.id) then return false, "This toy is running a machine" end
+	return true
+end
+
+-- otherwise one gift from a veteran would skip the whole game for a new player
+function Logic.CanReceive(data, toy)
+	if Economy.KindOpen(data, toy.kind) then return true end
+	return false, ("%s must be unlocked by both players"):format(Config.Kinds[toy.kind].name)
+end
+
+-- a, b = { data, offer = { toy ids }, max = toy box size }. Everything is checked for both sides
+-- before anything moves, so a trade either happens completely or not at all.
+function Logic.Trade(a, b)
+	if a.data == b.data then return false, "You can't trade with yourself" end
+	if #a.offer + #b.offer == 0 then return false, "Nothing to trade" end
+	for _, side in { a, b } do
+		local seen = {}
+		if #side.offer > Config.TRADE_SLOTS then return false, "Too many toys" end
+		for _, id in side.offer do
+			local ok, why = Logic.CanOffer(side.data, id)
+			if seen[id] or not ok then return false, why or "Toy added twice" end
+			seen[id] = true
+		end
+	end
+	if #a.data.toys - #a.offer + #b.offer > a.max or #b.data.toys - #b.offer + #a.offer > b.max then return false, "Someone's toy box is full" end
+	for _, way in { { a, b }, { b, a } } do
+		for _, id in way[1].offer do
+			local ok, why = Logic.CanReceive(way[2].data, Economy.FindToy(way[1].data, id))
+			if not ok then return false, why end
+		end
+	end
+	local function take(side)
+		local out = {}
+		for _, id in side.offer do
+			local toy, i = Economy.FindToy(side.data, id)
+			table.remove(side.data.toys, i)
+			table.insert(out, toy)
+		end
+		return out
+	end
+	local fromA, fromB = take(a), take(b)
+	for _, move in { { b.data, fromA }, { a.data, fromB } } do
+		for _, toy in move[2] do
+			local data = move[1]
+			toy.id = data.nextId
+			data.nextId += 1
+			table.insert(data.toys, toy)
+			data.index[toy.kind .. "_" .. toy.rarity] = true -- counts as found, but pays no discovery coins
+		end
+	end
+	a.data.stats.trades += 1
+	b.data.stats.trades += 1
+	return true
 end
 
 function Logic.Setting(data, args)

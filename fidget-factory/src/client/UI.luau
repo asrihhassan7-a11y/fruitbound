@@ -287,6 +287,32 @@ function UI.Toast(text, color)
 	task.delay(2.8, l.Destroy, l)
 end
 
+-- colored paper falling over the whole screen
+function UI.Confetti(color, amount)
+	if GuiService.ReducedMotionEnabled or not Store.data.settings.effects then return end
+	for i = 1, amount do
+		local bit = new("Frame", { Parent = UI.Top, Size = UDim2.fromOffset(math.random(12, 22), math.random(18, 32)), Position = UDim2.new(math.random(), 0, 0, -40), Rotation = math.random(0, 360),
+			BackgroundColor3 = i % 3 == 0 and UI.White or i % 3 == 1 and color or Color3.fromHSV(math.random(), 0.6, 1), BorderSizePixel = 0, ZIndex = 30 })
+		local time = 1.4 + math.random() * 1.4
+		TweenService:Create(bit, TweenInfo.new(time, Enum.EasingStyle.Sine, Enum.EasingDirection.In), { Position = UDim2.new(bit.Position.X.Scale + (math.random() - 0.5) * 0.25, 0, 1, 40), Rotation = bit.Rotation + math.random(-500, 500) }):Play()
+		task.delay(time, bit.Destroy, bit)
+	end
+end
+
+-- a small question at the top of the screen; goes away by itself
+local question = nil
+function UI.Question(text, yes, seconds, onYes)
+	if question then question:Destroy() end
+	local f = new("Frame", { Name = "Question", Parent = UI.Top, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 84), Size = UDim2.fromOffset(620, 92), BackgroundColor3 = UI.Cream, ZIndex = 15 }, { UI.Corner(20), UI.Stroke(UI.Ink, 4) })
+	question = f
+	UI.Label({ Parent = f, Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -290, 1, -24), Text = text, TextWrapped = true, MaxSize = 26, ZIndex = 16 })
+	UI.Button({ Parent = f, Text = yes, Color = UI.Green, Position = UDim2.new(1, -262, 0, 7), Size = UDim2.fromOffset(166, 78), ZIndex = 16, OnClick = function() f:Destroy(); onYes() end })
+	UI.Button({ Parent = f, Text = "X", Color = UI.Red, Position = UDim2.new(1, -86, 0, 7), Size = UDim2.fromOffset(78, 78), ZIndex = 16, OnClick = function() f:Destroy() end })
+	UI.Pop(f, 0.8, "open")
+	UI.Sound("Coin")
+	task.delay(seconds, f.Destroy, f)
+end
+
 -- runs a request and reports failure; returns the result when it worked
 function UI.Ask(action, args)
 	local ok, res = Store.Ask(action, args)

@@ -23,26 +23,39 @@ local function burst(root, n)
 end
 
 ---------------------------------------------------------------- one toy's reaction, for any root part
-local popped = setmetatable({}, { __mode = "k" })
-
 function ToyPlay.Press(root, kind)
 	local mesh = root:FindFirstChild("Squish")
+	if kind == "slinky" or kind == "worm" then -- a wave runs down the coils or segments
+		local i = 0
+		for _, c in root.Parent:GetChildren() do
+			if c.Name == "Coil" or c.Name == "Segment" then
+				i += 1
+				local base = c:GetAttribute("Base") or c.Size
+				c:SetAttribute("Base", base)
+				task.delay(i * 0.03, function()
+					if not c.Parent then return end
+					c.Size = kind == "slinky" and Vector3.new(base.X, base.Y * 1.35, base.Z * 1.35) or base * 1.3
+					TweenService:Create(c, SNAP, { Size = base }):Play()
+				end)
+			end
+		end
+	end
 	if kind == "popit" then
 		local ready = {}
 		for _, b in root.Parent:GetChildren() do
-			if b.Name == "Bubble" and not popped[b] then table.insert(ready, b) end
+			if b.Name == "Bubble" and not b:GetAttribute("Popped") then table.insert(ready, b) end
 		end
 		local b = #ready > 0 and ready[math.random(#ready)]
 		if b then
-			popped[b] = true
+			b:SetAttribute("Popped", true)
 			TweenService:Create(b, SQUASH, { Size = Vector3.one * 0.26 }):Play()
 			UI.Sound("Pop", 1.4 - #ready * 0.05)
 		end
 		if #ready <= 1 then -- sheet finished: every bubble springs back
 			task.delay(0.15, function()
 				for _, c in root.Parent and root.Parent:GetChildren() or {} do
-					if popped[c] then
-						popped[c] = nil
+					if c:GetAttribute("Popped") then
+						c:SetAttribute("Popped", nil)
 						TweenService:Create(c, SNAP, { Size = Vector3.one * 0.42 }):Play()
 					end
 				end
@@ -56,7 +69,7 @@ function ToyPlay.Press(root, kind)
 		TweenService:Create(mesh, SQUASH, { Scale = to }):Play()
 	end
 	burst(root, 6)
-	UI.Sound(kind == "cube" and "Click" or kind == "orb" and "Coin" or "Squish", 0.9 + math.random() * 0.3)
+	UI.Sound(kind == "cube" and "Click" or (kind == "slinky" or kind == "worm") and "Stretch" or kind == "orb" and "Coin" or "Squish", 0.9 + math.random() * 0.3)
 end
 
 function ToyPlay.Release(root, stretch)
@@ -96,11 +109,10 @@ local function spin(tool, amount)
 	return s.speed
 end
 
-local hooked = setmetatable({}, { __mode = "k" })
 local lastSend = 0
 local function hookTool(tool)
-	if not tool:IsA("Tool") or hooked[tool] or not tool:GetAttribute("ToyId") then return end
-	hooked[tool] = true
+	if not tool:IsA("Tool") or tool:GetAttribute("Hooked") or not tool:GetAttribute("ToyId") then return end
+	tool:SetAttribute("Hooked", true) -- client side only; the server never sees it
 	local kind = tool:GetAttribute("Kind")
 	local pressedAt = 0
 	tool.Activated:Connect(function()
@@ -144,7 +156,8 @@ end
 ---------------------------------------------------------------- factory belts
 -- Each line shows a fixed handful of toys looping along the belt, so nothing is created or
 -- destroyed while running. Money comes from the server; this is only the picture.
-local PER_LINE, TRAVEL, MAX_ITEMS = 4, 22, 72
+local PER_LINE, TRAVEL = 4, 22
+local MAX_ITEMS = game:GetService("UserInputService").TouchEnabled and 36 or 72
 local lines = {} -- [line model] = { items, key, cf, plot }
 local belts = Instance.new("Folder")
 belts.Name = "FidgetBelts"
@@ -165,7 +178,7 @@ local function buildLine(model, line)
 	for _, d in template:GetDescendants() do
 		if d:IsA("Weld") then d:Destroy() end -- anchored copies move as one through PivotTo
 	end
-	local lift = kind == "spinner" and 2.1 or kind == "orb" and 1.3 or 1
+	local lift = kind == "spinner" and 2.1 or (kind == "orb" or kind == "slinky") and 1.3 or 1
 	for i = 1, PER_LINE do
 		local m = i == PER_LINE and template or template:Clone()
 		m.Parent = belts
@@ -177,6 +190,12 @@ local function watchLine(model, plot)
 	-- streaming can deliver a line without its parts yet; the belt is read lazily in step()
 	local line = { items = {}, plot = plot, dirty = true }
 	lines[model] = line
+	task.spawn(function() -- only the owner gets the "Manage" prompt
+		local prompt = model:WaitForChild("Bin"):WaitForChild("ProximityPrompt")
+		local function own() prompt.MaxActivationDistance = plot:GetAttribute("OwnerId") == player.UserId and 9 or 0 end
+		plot:GetAttributeChangedSignal("OwnerId"):Connect(own)
+		own()
+	end)
 	for _, name in { "Kind", "Opt", "Color", "AddIn", "Finish", "Rarity" } do
 		model:GetAttributeChangedSignal(name):Connect(function() line.dirty = true end)
 	end

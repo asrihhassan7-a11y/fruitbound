@@ -30,6 +30,7 @@ local function setLine(model, i, data, double)
 	label.Title.Text = line and ("Line %d  •  Lv %d"):format(i, line.level) or "Line " .. i
 	label.Info.Text = not data and "" or not line and "🔒 " .. Economy.Format(Config.LinePrices[i])
 		or not toy and "Needs a toy!" or "+" .. Economy.FormatRate(Economy.LineRate(data, line, toy, double)) .. "/s"
+	model.Chimney.Smoke.Enabled = toy ~= nil
 	model.Light.Color = toy and Color3.fromRGB(110, 255, 130) or Color3.fromRGB(255, 90, 90)
 	model:SetAttribute("Rate", toy and Economy.LineRate(data, line, toy, double) or 0)
 	model:SetAttribute("Opt", toy and toy.opt)
@@ -42,7 +43,7 @@ end
 
 function PlotService.Setup(folder, onManage)
 	for i = 1, Config.PLOT_COUNT do
-		local plot = { model = folder["Plot" .. i] }
+		local plot = { model = folder["Plot" .. i], base = {} }
 		plots[i] = plot
 		for l = 1, Config.LINE_COUNT do
 			local line = plot.model.Lines["Line" .. l]
@@ -58,6 +59,27 @@ function PlotService.Refresh(player, data, double)
 	local plot = byPlayer[player]
 	if not plot then return end
 	for l = 1, Config.LINE_COUNT do setLine(plot.model.Lines["Line" .. l], l, data, double) end
+end
+
+-- which theme color each kind of part takes; "plot" colors come back with the classic theme
+local PAINT = {
+	BackWall = "wall", BackTrim = "accent", SideWall = "main", Pillar = "accent", PillarTop = "main", Arch = "main", Entry = "accent",
+	Floor = "floor", Tile = "tile", Machine = "main", Rail = "accent", BinRim = "accent", Roof = "accent",
+}
+function PlotService.Theme(player, id)
+	local plot = byPlayer[player]
+	local theme = Config.ThemeById[id]
+	if not plot or not theme then return end
+	local main, floor, accent = theme.main, theme.floor, theme.accent
+	local colors = main and { main = main, floor = floor, accent = accent, wall = main:Lerp(floor, 0.3), tile = floor:Lerp(main, 0.22) }
+	for _, p in plot.model:GetDescendants() do
+		local slot = p:IsA("BasePart") and PAINT[p.Name]
+		if slot then
+			plot.base[p] = plot.base[p] or p.Color
+			p.Color = colors and colors[slot] or plot.base[p]
+			p.Material = theme.glow and slot == "accent" and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		end
+	end
 end
 
 function PlotService.Assign(player, data, double)
@@ -77,6 +99,7 @@ end
 function PlotService.Release(player)
 	local plot = byPlayer[player]
 	if not plot then return end
+	PlotService.Theme(player, "classic")
 	byPlayer[player], plot.owner = nil, nil
 	plot.model:SetAttribute("OwnerId", nil)
 	plot.model.OwnerSign.SurfaceGui.Owner.Text = "Empty Factory"

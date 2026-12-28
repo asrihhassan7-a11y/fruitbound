@@ -136,6 +136,15 @@ local function buildShop(folder, shop)
 		deco(m, "Goo", Vector3.new(0.3, 2.6, 2.6), cf * CFrame.new(0, 5.1, -1.6) * UP, Color3.fromRGB(255, 120, 200), { Shape = CYL, Material = NEON })
 		local kinds = { toy("popit", "Square", "sky"), toy("cube", "Classic", "grape"), toy("spinner", "Tri", "cherry"), toy("orb", "Saturn", "mint") }
 		for i, t in kinds do prop(m, t, cf * CFrame.new(-6 + i * 2.4, 5.7, 3.5) * (t.kind == "spinner" and CFrame.Angles(0, math.rad(90), 0) or CFrame.new())) end
+	elseif shop.id == "orders" then
+		for i = 1, 3 do -- parcels with bows, ready to ship
+			local at = cf * CFrame.new(-5.2 + i * 2.6, 4.6, -1.6)
+			local c = PLOT_COLORS[i * 2]
+			deco(m, "Parcel", Vector3.new(1.7, 1.4, 1.7), at, c)
+			deco(m, "Ribbon", Vector3.new(0.35, 1.45, 1.75), at, WHITE)
+			deco(m, "Bow", Vector3.one * 0.55, at * CFrame.new(0, 0.85, 0), WHITE, { Shape = BALL })
+		end
+		for y = 0, 1 do for i = 1, 5 do deco(m, "Box", Vector3.new(1.4, 1.2, 1.2), cf * CFrame.new(-6 + i * 2, 5.15 + y * 2.3, 3.6), Color3.fromRGB(205, 160, 115)) end end
 	else
 		for i = 1, 5 do
 			for h = 1, (i * 2) % 4 + 1 do
@@ -175,7 +184,20 @@ local function buildLine(parent, cf, i, color)
 	part(m, "Roof", Vector3.new(5.5, 0.7, 6.5), x * CFrame.new(0, 6.7, 15.4), WHITE)
 	deco(m, "Mouth", Vector3.new(3.3, 3, 0.2), x * CFrame.new(0, 3, 12.35), Color3.fromRGB(45, 35, 60))
 	deco(m, "Light", Vector3.one * 0.9, x * CFrame.new(1.6, 5.4, 12.4), Color3.fromRGB(110, 255, 130), { Shape = BALL, Material = NEON })
-	deco(m, "Chimney", Vector3.new(2.6, 1.3, 1.3), x * CFrame.new(-1.3, 8.2, 16.4) * UP, Color3.fromRGB(215, 215, 230), { Shape = CYL })
+	local chimney = deco(m, "Chimney", Vector3.new(2.6, 1.3, 1.3), x * CFrame.new(-1.3, 8.2, 16.4) * UP, Color3.fromRGB(215, 215, 230), { Shape = CYL })
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "Smoke"
+	smoke.Enabled = false
+	smoke.Rate = 3
+	smoke.EmissionDirection = Enum.NormalId.Right -- the chimney lies on its side, so Right is up
+	smoke.Speed = NumberRange.new(2, 3)
+	smoke.Lifetime = NumberRange.new(1.2, 2)
+	smoke.SpreadAngle = Vector2.new(12, 12)
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(WHITE, color:Lerp(WHITE, 0.5))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Parent = chimney
 	deco(m, "Funnel", Vector3.new(1.4, 2.6, 2.6), x * CFrame.new(1.1, 7.6, 14.6) * UP, Color3.fromRGB(255, 220, 120), { Shape = CYL })
 	local bin = part(m, "Bin", Vector3.new(4.4, 2, 3.6), x * CFrame.new(0, 1, -13), CREAM)
 	part(m, "BinRim", Vector3.new(4.8, 0.5, 4), x * CFrame.new(0, 2.1, -13), color)
@@ -274,6 +296,10 @@ function World.Build()
 	part(scenery, "ShopPath", Vector3.new(96, 0.24, 14), CFrame.new(0, 0.06, -29), Color3.fromRGB(255, 226, 190))
 	for i = 1, Config.PLOT_COUNT do -- path from the street to each factory
 		part(scenery, "Path", Vector3.new(29, 0.2, 10), CFrame.new(i <= Config.PLOT_COUNT / 2 and -27 or 27, 0.04, World.PlotCFrame(i).Position.Z), Color3.fromRGB(255, 226, 190))
+	end
+
+	for i, w in { { 0, -90, 300, 2 }, { 0, 230, 300, 2 }, { -150, 70, 2, 320 }, { 150, 70, 2, 320 } } do -- keeps players on the map
+		part(scenery, "Edge" .. i, Vector3.new(w[3], 120, w[4]), CFrame.new(w[1], 60, w[2]), WHITE, { Transparency = 1, CanQuery = false })
 	end
 
 	local spawn = Instance.new("SpawnLocation")

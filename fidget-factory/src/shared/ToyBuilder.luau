@@ -241,6 +241,46 @@ function builders.orb(model, toy, color)
 	return root
 end
 
+function builders.worm(model, toy, color)
+	local root = newPart(model, { Name = "Root", Size = Vector3.one * 0.95, Color = color, CFrame = CFrame.new() })
+	mesh(root, Enum.MeshType.Sphere)
+	face(root, -0.42, 0.7, 0.05)
+	for _, x in { -0.18, 0.18 } do
+		bit(root, { Name = "Feeler", Size = Vector3.new(0.07, 0.4, 0.07), Color = DARK, CFrame = CFrame.new(x, 0.58, 0) * CFrame.Angles(0, 0, -x * 1.5) })
+		bit(root, { Name = "Tip", Shape = BALL, Size = Vector3.one * 0.17, Color = BLUSH, CFrame = CFrame.new(x * 1.7, 0.78, 0) })
+	end
+	local dark = color:Lerp(BLACK, 0.25)
+	for i = 1, 6 do
+		local at = Vector3.new(math.sin(i * 1.1) * 0.3, math.cos(i * 1.3) * 0.12 - 0.08, i * 0.42)
+		if toy.opt == "Curly" then at = Vector3.new(math.sin(i * 0.75) * 0.95, -0.05, 0.3 + (1 - math.cos(i * 0.75)) * 0.75) end
+		local c = toy.addin == "rainbow" and RAINBOW[i] or toy.opt == "Striped" and i % 2 == 1 and dark or color
+		bit(root, { Name = "Segment", Shape = BALL, Size = Vector3.one * (0.86 - i * 0.06), Color = c, CFrame = CFrame.new(at) })
+	end
+	if toy.addin == "sprinkles" then topBits(root, 7, 0.4, 0.42, RAINBOW, Vector3.new(0.2, 0.07, 0.07), BLOCK) end
+	return root
+end
+
+function builders.slinky(model, toy, color)
+	local root = newPart(model, { Name = "Root", Shape = CYL, Size = Vector3.new(0.22, 1.3, 1.3), Color = color, CFrame = CFrame.Angles(0, 0, math.rad(90)) + Vector3.new(toy.opt == "Arch" and -0.85 or 0, -0.6, 0) })
+	local count = 9
+	for i = 1, count do
+		local t = i / count
+		local cf
+		if toy.opt == "Arch" then
+			local a = t * math.pi
+			cf = CFrame.new(-math.cos(a) * 0.85, math.sin(a) * 0.95 - 0.6, 0) * CFrame.Angles(0, 0, math.rad(90) - a)
+		elseif toy.opt == "Twist" then
+			cf = CFrame.new(math.sin(t * 5) * 0.28, t * 1.5 - 0.6, math.cos(t * 5) * 0.28 - 0.28) * CFrame.Angles(0, 0, math.rad(90) + math.sin(t * 5) * 0.25)
+		else
+			cf = CFrame.new(0, t * 1.5 - 0.6, 0) * CFrame.Angles(0, 0, math.rad(90))
+		end
+		bit(root, { Name = "Coil", Shape = CYL, Size = Vector3.new(0.09, 1.2, 1.2), CFrame = cf,
+			Color = toy.addin == "rainbow" and RAINBOW[(i - 1) % 6 + 1] or color:Lerp(WHITE, i % 2 * 0.35),
+			Material = toy.addin == "led" and Enum.Material.Neon or Enum.Material.SmoothPlastic })
+	end
+	return root
+end
+
 function ToyBuilder.Build(toy, plain)
 	local model = Instance.new("Model")
 	model.Name = "Toy"

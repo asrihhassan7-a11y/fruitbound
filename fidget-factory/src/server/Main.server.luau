@@ -1,4 +1,6 @@
 -- Fidget Factory server entry point (the only server Script).
+local AnalyticsService = game:GetService("AnalyticsService")
+local BadgeService = game:GetService("BadgeService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -13,6 +15,7 @@ local Codes = require(script.Parent:WaitForChild("Codes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Logic = require(script.Parent:WaitForChild("Logic"))
 local PlotService = require(script.Parent:WaitForChild("PlotService"))
+local TradeService = require(script.Parent:WaitForChild("TradeService"))
 local WorldBuilder = require(script.Parent:WaitForChild("WorldBuilder"))
 
 local function remote(class, name)
@@ -28,19 +31,36 @@ local sessions = {} -- [Player] = { tokens, tokenTime, lastPlay, combo, lastMake
 local event = nil -- active Config.Events entry
 
 local function envFor(player)
-	local passes = sessions[player] and sessions[player].passes or {}
+	local session = sessions[player]
+	local passes, data = session and session.passes or {}, DataService.Get(player)
+	local boosts = data and Economy.Boosts(data, event, os.time(), session and session.friends) or { luck = 1, income = 1, play = 1 }
 	return {
 		now = os.time(),
 		rng = function() return rng:NextNumber() end,
-		luck = event and event.luck or 1,
-		income = event and event.income or 1,
-		play = event and event.play or 1,
+		luck = boosts.luck, income = boosts.income, play = boosts.play,
 		double = passes.double, bigbag = passes.bigbag,
 	}
 end
 
 local function passesOf(player)
 	return sessions[player] and sessions[player].passes or {}
+end
+
+local function award(player, badge)
+	local id = Config.Badges[badge]
+	if id and id ~= 0 then task.spawn(function() pcall(function() BadgeService:AwardBadgeAsync(player.UserId, id) end) end) end
+end
+
+-- shows where new players stop, under Analytics > Funnels in the Creator Hub
+local STEPS = { "Joined", "Made a toy", "Loaded a machine", "Upgraded a machine", "Filled an order", "Rebirthed" }
+local function funnel(player, data)
+	local s = data.stats
+	local done = { true, s.made > 0, Economy.Income(data) > 0, s.levels > 0, s.orders > 0, data.rebirths > 0 }
+	local session = sessions[player]
+	while session and done[session.step + 1] do
+		session.step += 1
+		pcall(function() AnalyticsService:LogOnboardingFunnelStepEvent(player, session.step, STEPS[session.step]) end)
+	end
 end
 
 local function push(player)
@@ -51,7 +71,9 @@ local function push(player)
 		coins = data.coins, owned = data.owned, inv = data.inv, toys = data.toys, lines = data.lines, upgrades = data.upgrades,
 		rebirths = data.rebirths, index = data.index, quests = data.quests, ach = data.ach, daily = data.daily,
 		settings = data.settings, stats = data.stats, passes = passes, equipped = data.equipped,
+		orders = data.orders, potions = data.potions, boosts = data.boosts, theme = data.theme, friends = sessions[player] and sessions[player].friends or 0,
 	})
+	funnel(player, data)
 	PlotService.Refresh(player, data, passes.double)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
@@ -160,6 +182,8 @@ function handlers.Make(player, data, args, env)
 	local made, res = Logic.Make(data, args, envFor(player), fine and name or nil)
 	if not made then return false, res end
 	session.lastMake = os.clock()
+	award(player, "firstToy")
+	if res.toy.rarity >= 5 then award(player, ({ [5] = "legendary", [6] = "mythic", [7] = "secret" })[res.toy.rarity]) end
 	equip(player, data, res.toy)
 	if res.toy.rarity >= 5 or res.toy.finish == "galaxy" then
 		Net:FireAllClients("Shout", ("%s made a %s %s!"):format(player.DisplayName, Economy.FullName(res.toy), Config.Kinds[res.toy.kind].name), Config.Rarities[res.toy.rarity].color)
@@ -171,6 +195,7 @@ function handlers.Buy(player, data, args)
 	local shop = "mix"
 	if args.what == "dye" then shop = "color"
 	elseif args.what == "ingredient" then shop = args.id end
+	if args.what == "theme" then return Logic.Buy(data, args) end
 	if type(shop) ~= "string" or not near(player, data, shop) then return false, "Walk closer to the shop" end
 	return Logic.Buy(data, args)
 end
@@ -210,6 +235,7 @@ function handlers.Rebirth(player, data)
 	if ok then
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if hum then hum.WalkSpeed = Economy.WalkSpeed(data) end
+		award(player, "rebirth")
 		Net:FireAllClients("Shout", ("%s reached Rebirth %d!"):format(player.DisplayName, res), Color3.fromRGB(255, 200, 60))
 	end
 	return ok, res
@@ -227,10 +253,21 @@ function handlers.Travel(player, _, args)
 	return true
 end
 
+function handlers.Theme(player, data, args)
+	local ok, res = Logic.Theme(data, args)
+	if ok then PlotService.Theme(player, data.theme) end
+	return ok, res
+end
+
+function handlers.TradeRequest(player, data, args) return TradeService.Request(player, data, args) end
+function handlers.TradeOffer(player, data, args) return TradeService.Offer(player, data, args) end
+function handlers.TradeReady(player) return TradeService.Ready(player) end
+function handlers.TradeCancel(player) return TradeService.Cancel(player) end
+
 function handlers.Redeem(_, data, args, env) return Logic.Redeem(data, args, env, Codes) end
 function handlers.Get() return true end
 
-for _, name in { "Lock", "Load", "LoadBest", "BuyLine", "LevelLine", "ClaimQuest", "ClaimAchievement", "ClaimGift", "Setting" } do
+for _, name in { "Lock", "Load", "LoadBest", "BuyLine", "LevelLine", "ClaimQuest", "ClaimAchievement", "ClaimGift", "Setting", "FillOrder", "SkipOrder", "Drink" } do
 	handlers[name] = function(_, data, args, env) return Logic[name](data, args, env) end
 end
 
@@ -288,11 +325,47 @@ for _, shop in Config.Shops do
 end
 PlotService.Setup(world.Plots, function(player, line) Net:FireClient(player, "Open", "factory", line) end)
 
+TradeService.Setup({
+	get = DataService.Get,
+	send = function(player, ...) Net:FireClient(player, ...) end,
+	max = function(player, data) return Economy.MaxToys(data, passesOf(player).bigbag) end,
+	done = function(a, b)
+		for _, p in { a, b } do
+			local data = DataService.Get(p)
+			if data then
+				dropMissingTool(p, data)
+				push(p)
+				award(p, "trade")
+				task.spawn(DataService.Save, p) -- both sides save at once, so a crash can't copy or lose the toys
+			end
+		end
+	end,
+})
+
 ---------------------------------------------------------------- players
+local function countFriends()
+	for _, p in Players:GetPlayers() do
+		local session, n = sessions[p], 0
+		for _, q in Players:GetPlayers() do
+			if session and q ~= p then
+				if session.known[q.UserId] == nil then
+					local ok, yes = pcall(function() return p:IsFriendsWithAsync(q.UserId) end)
+					if ok then session.known[q.UserId] = yes end
+				end
+				if session.known[q.UserId] then n += 1 end
+			end
+		end
+		if session and session.friends ~= n then
+			session.friends = n
+			push(p)
+		end
+	end
+end
+
 local function checkPasses(player)
 	for key, pass in Config.Passes do
 		if pass.id ~= 0 then
-			local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)
+			local ok, owns = pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id) end)
 			if ok and owns and sessions[player] then sessions[player].passes[key] = true end
 		end
 	end
@@ -322,7 +395,7 @@ end
 
 local function onPlayer(player)
 	if sessions[player] then return end
-	local session = { tokens = 12, tokenTime = os.clock(), lastPlay = 0, combo = 0, lastMake = 0, passes = {} }
+	local session = { tokens = 12, tokenTime = os.clock(), lastPlay = 0, combo = 0, lastMake = 0, passes = {}, friends = 0, known = {}, step = 0 }
 	sessions[player] = session
 	local data, reason = DataService.Load(player)
 	if not data then
@@ -347,20 +420,25 @@ local function onPlayer(player)
 	local env = envFor(player)
 	Logic.RollQuests(data, env)
 	local offline, away = Logic.Offline(data, env)
+	Logic.RefreshOrders(data, env)
 	PlotService.Assign(player, data, session.passes.double)
+	PlotService.Theme(player, data.theme)
 	push(player)
 	if offline > 0 then Net:FireClient(player, "Offline", offline, away) end
 	player.CharacterAdded:Connect(function(char) onCharacter(player, char) end)
-	if player.Character then onCharacter(player, player.Character) end
+	if player.Character then task.spawn(onCharacter, player, player.Character) end
+	countFriends()
 end
 
 Players.PlayerAdded:Connect(onPlayer)
 for _, p in Players:GetPlayers() do task.spawn(onPlayer, p) end
 
 Players.PlayerRemoving:Connect(function(player)
+	TradeService.Left(player)
 	PlotService.Release(player)
 	DataService.Release(player)
 	sessions[player] = nil
+	countFriends()
 end)
 
 ---------------------------------------------------------------- loops
@@ -380,7 +458,8 @@ task.spawn(function() -- factory income
 					Net:FireClient(player, "Tick", data.coins, data.stats)
 					player.leaderstats.Coins.Value = Economy.Format(data.coins)
 				end
-				if Logic.RollQuests(data, env) then push(player) end
+				local quests, orders = Logic.RollQuests(data, env), Logic.RefreshOrders(data, env)
+				if quests or orders then push(player) end
 			end
 		end
 	end

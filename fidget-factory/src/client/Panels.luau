@@ -92,6 +92,7 @@ function Panels.Reveal(result)
 	reveal.Visible = true
 	UI.Pop(revealBox, 0.5, "reveal")
 	UI.Sound(toy.rarity >= 4 and "Rare" or "Make", 1 + toy.rarity * 0.04)
+	if toy.rarity >= 4 or toy.finish ~= "normal" then UI.Confetti(r.color, toy.rarity * 9) end
 end
 
 ---------------------------------------------------------------- mixing table
@@ -134,7 +135,9 @@ do
 	for i, id in Config.KindOrder do
 		local kind = Config.Kinds[id]
 		kindButtons[id] = UI.Button({ Parent = kinds, LayoutOrder = i, OnClick = function()
-			if kind.unlock == 0 or Store.data.owned.kinds[id] then pick("kind", id) else unlock("kind", id, kind.name, kind.unlock, "kind") end
+			if Economy.KindOpen(Store.data, id) then pick("kind", id)
+			elseif Store.data.rebirths < (kind.rebirths or 0) then UI.Toast(("%s unlocks at Rebirth %d"):format(kind.name, kind.rebirths))
+			else unlock("kind", id, kind.name, kind.unlock, "kind") end
 		end })
 	end
 	for i = 1, 4 do
@@ -153,11 +156,18 @@ do
 		end })
 	end
 
+	-- "Make it" on a customer order opens the table with that toy already chosen
+	function p.opened(order)
+		if not order then return end
+		design.kind, design.opt, design.addin = order.kind, Config.Kinds[order.kind].options[1], "none"
+		design.color = order.color or design.color
+	end
 	function p.refresh(data)
 		for id, b in kindButtons do
 			local kind = Config.Kinds[id]
-			local open = kind.unlock == 0 or data.owned.kinds[id]
-			UI.Set(b, open and ("%s\n%s"):format(kind.name, kind.cost == 0 and "Free" or COIN .. Format(kind.cost)) or ("🔒 %s\n%s%s"):format(kind.name, COIN, Format(kind.unlock)),
+			local open = Economy.KindOpen(data, id)
+			local early = data.rebirths < (kind.rebirths or 0)
+			UI.Set(b, open and ("%s\n%s"):format(kind.name, kind.cost == 0 and "Free" or COIN .. Format(kind.cost)) or early and ("🔒 %s\nRebirth %d"):format(kind.name, kind.rebirths) or ("🔒 %s\n%s%s"):format(kind.name, COIN, Format(kind.unlock)),
 				design.kind == id and UI.Pink or open and UI.Purple or UI.Grey)
 		end
 		for i, b in optButtons do
@@ -178,7 +188,7 @@ do
 			local bonus = a.mult > 1 and ("+%d%%"):format(math.floor((a.mult - 1) * 100 + 0.5)) or "Plain"
 			UI.Set(b, open and ("%s\n%s"):format(a.name, bonus) or ("🔒 %s\n%s%s"):format(a.name, COIN, Format(a.price)), design.addin == id and UI.Pink or open and UI.Purple or UI.Grey)
 		end
-		local chance = Economy.RarityOdds(Economy.Luck(data, Store.Event() == "lucky" and Config.EventById.lucky.luck or 1))
+		local chance = Economy.RarityOdds(Economy.Luck(data, Store.Boosts().luck))
 		local legend = chance[5] + chance[6] + chance[7]
 		odds.Text = ("Rare %s  •  Epic %s\nLegendary+ %s"):format(Economy.Percent(chance[3]), Economy.Percent(chance[4]), Economy.Percent(legend))
 		showToy(stage, design)
@@ -283,7 +293,7 @@ do
 		cards[i] = card
 	end
 	local prev = UI.Button({ Parent = foot, Text = "<", MaxSize = 36, Color = UI.Blue, Size = UDim2.fromOffset(74, 74), OnClick = function() page -= 1; UI.Refresh() end })
-	local pageLabel = UI.Label({ Parent = foot, Position = UDim2.fromOffset(78, 10), Size = UDim2.fromOffset(72, 52), MaxSize = 24, TextWrapped = true })
+	local pageLabel = UI.Label({ Parent = foot, Position = UDim2.fromOffset(76, 4), Size = UDim2.fromOffset(76, 66), MaxSize = 24, TextWrapped = true })
 	local nextB = UI.Button({ Parent = foot, Text = ">", MaxSize = 36, Color = UI.Blue, Position = UDim2.fromOffset(152, 0), Size = UDim2.fromOffset(74, 74), OnClick = function() page += 1; UI.Refresh() end })
 	local bulk = {}
 	for i, text in { "Sell Common", "Sell to Uncommon", "Sell to Rare" } do
@@ -386,11 +396,12 @@ end
 ---------------------------------------------------------------- factory
 do
 	local p = UI.Panel("factory", "My Factory", "factory", UI.Orange)
-	local total = UI.Label({ Parent = p.body, Position = UDim2.fromOffset(4, 14), Size = UDim2.new(1, -440, 0, 46), MaxSize = 34, TextColor3 = UI.Green, TextXAlignment = LEFT })
-	UI.Button({ Parent = p.body, Text = "Use best toys", MaxSize = 24, Color = UI.Pink, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -216, 0, 0), Size = UDim2.fromOffset(206, 74), OnClick = function()
+	local total = UI.Label({ Parent = p.body, Position = UDim2.fromOffset(4, 14), Size = UDim2.new(1, -500, 0, 46), MaxSize = 32, TextColor3 = UI.Green, TextXAlignment = LEFT })
+	UI.Button({ Parent = p.body, Text = "Use best toys", MaxSize = 24, Color = UI.Pink, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -310, 0, 0), Size = UDim2.fromOffset(180, 74), OnClick = function()
 		if UI.Ask("LoadBest") then UI.Sound("Make") end
 	end })
-	UI.Button({ Parent = p.body, Text = "Go there", MaxSize = 24, Color = UI.Blue, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(206, 74), OnClick = function()
+	UI.Button({ Parent = p.body, Text = "Style", MaxSize = 24, Color = UI.Purple, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -160, 0, 0), Size = UDim2.fromOffset(140, 74), OnClick = function() UI.Open("themes") end })
+	UI.Button({ Parent = p.body, Text = "Go there", MaxSize = 24, Color = UI.Blue, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(150, 74), OnClick = function()
 		if UI.Ask("Travel", { to = "home" }) then UI.Open(nil) end
 	end })
 	local list = UI.Scroll({ Parent = p.body, Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 1, -82) }, UI.List(12))
@@ -434,8 +445,8 @@ do
 	end
 	function p.opened(focus) list.CanvasPosition = Vector2.new(0, focus and math.max(0, focus - 2) * 110 or 0) end
 	function p.refresh(data)
-		local boost = Store.Event() == "rush" and Config.EventById.rush.income or 1
-		total.Text = ("+%s%s/s"):format(COIN, Economy.FormatRate(Economy.Income(data, data.passes.double) * boost)) .. (boost > 1 and "  RUSH x2!" or "")
+		local boost = Store.Boosts().income
+		total.Text = ("+%s%s/s"):format(COIN, Economy.FormatRate(Economy.Income(data, data.passes.double) * boost)) .. (boost > 1 and ("  (x%.3g boost)"):format(boost) or "")
 		for _, fn in rows do fn(data) end
 	end
 end
@@ -483,6 +494,7 @@ do
 		if res then
 			UI.Sound("Rare")
 			UI.Open(nil)
+			UI.Confetti(UI.Blue, 60)
 			UI.Toast(("Rebirth %d! You now earn x%d."):format(res, res + 1), UI.Green)
 		end
 	end })
@@ -492,6 +504,212 @@ do
 		gain.Text = ("x%d coins from everything, forever\n+10%% luck%s"):format(data.rebirths + 2, data.rebirths < Config.REMOTE_SHOP_REBIRTHS and "\nUse every shop from anywhere!" or "")
 		UI.SetBar(bar, data.coins / cost, ("%s%s / %s"):format(COIN, Format(data.coins), Format(cost)))
 		UI.Set(go, "Rebirth!", afford(cost) and UI.Green or UI.Grey)
+	end
+end
+
+---------------------------------------------------------------- factory looks
+do
+	local p = UI.Panel("themes", "Factory Style", "color", UI.Purple)
+	local list = UI.Scroll({ Parent = p.body, Size = UDim2.fromScale(1, 1) }, UI.Grid(292, 176, 14))
+	local rows = {}
+	for i, t in Config.Themes do
+		local card = UI.Card({ Parent = list, LayoutOrder = i })
+		for c, color in { t.main or UI.Pink, t.floor or UI.Cream, t.accent or UI.White } do
+			new("Frame", { Parent = card, Position = UDim2.fromOffset(12 + (c - 1) * 44, 12), Size = UDim2.fromOffset(38, 48), BackgroundColor3 = color }, { UI.Corner(10), UI.Stroke(UI.Ink, 2) })
+		end
+		UI.Label({ Parent = card, Position = UDim2.fromOffset(148, 14), Size = UDim2.fromOffset(134, 46), Text = t.name, MaxSize = 25, TextWrapped = true })
+		local b = UI.Button({ Parent = card, Position = UDim2.fromOffset(12, 84), Size = UDim2.new(1, -24, 0, 80), OnClick = function()
+			local data = Store.data
+			if t.price == 0 or data.owned.themes[t.id] then
+				if UI.Ask("Theme", { id = t.id }) then UI.Toast("Your factory looks great!", UI.Green) end
+			elseif data.rebirths < (t.rebirths or 0) then UI.Toast(("%s unlocks at Rebirth %d"):format(t.name, t.rebirths))
+			elseif confirm("theme" .. t.id, ("Tap again to unlock %s for %s%s"):format(t.name, COIN, Format(t.price))) and UI.Ask("Buy", { what = "theme", id = t.id }) then
+				UI.Sound("Rare")
+				UI.Ask("Theme", { id = t.id })
+			end
+		end })
+		rows[i] = function(data)
+			local owned = t.price == 0 or data.owned.themes[t.id]
+			local early = data.rebirths < (t.rebirths or 0)
+			UI.Set(b, data.theme == t.id and "Using" or owned and "Use" or early and "🔒 Rebirth " .. t.rebirths or "🔒 " .. COIN .. Format(t.price),
+				data.theme == t.id and UI.Pink or owned and UI.Purple or not early and afford(t.price) and UI.Green or UI.Grey)
+		end
+	end
+	function p.refresh(data) for _, fn in rows do fn(data) end end
+end
+
+---------------------------------------------------------------- customer orders + potions
+do
+	local p = UI.Panel("orders", "Customer Orders", "gift", UI.Purple)
+	local top = new("Frame", { Parent = p.body, Size = UDim2.new(1, 0, 1, -128), BackgroundTransparency = 1 })
+	local cards = {}
+	for i = 1, Config.ORDER_COUNT do
+		local card = UI.Card({ Parent = top, Position = UDim2.new((i - 1) / 3, 3, 0, 3), Size = UDim2.new(1 / 3, -12, 1, -6) })
+		local who = UI.Label({ Parent = card, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 32), MaxSize = 26, TextColor3 = UI.Purple })
+		local pic = new("Frame", { Parent = card, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 42), Size = UDim2.new(1, -40, 1, -218), BackgroundTransparency = 1 })
+		local want = UI.Label({ Parent = card, Position = UDim2.new(0, 10, 1, -174), Size = UDim2.new(1, -20, 0, 50), MaxSize = 24, TextWrapped = true })
+		local pay = UI.Bright({ Parent = card, Position = UDim2.new(0, 10, 1, -122), Size = UDim2.new(1, -20, 0, 32), MaxSize = 27, TextColor3 = Color3.fromRGB(255, 220, 80) })
+		local go = UI.Button({ Parent = card, Position = UDim2.new(0, 10, 1, -86), Size = UDim2.new(1, -112, 0, 78), OnClick = function()
+			local order = Store.data.orders[i]
+			if not order or order.ready then return end
+			if not Economy.OrderMatch(Store.data, order) then return UI.Open("mix", order) end
+			local res = UI.Ask("FillOrder", { slot = i })
+			if res then
+				UI.Sound("Rare")
+				UI.Confetti(UI.Orange, 14)
+				UI.Toast(("+%s%s"):format(COIN, Format(res.coins)) .. (res.potion and " and a " .. Config.Potions[res.potion].name .. "!" or "!"), UI.Green)
+			end
+		end })
+		local skip = UI.Button({ Parent = card, Text = "Skip", MaxSize = 22, Color = UI.Grey, Position = UDim2.new(1, -94, 1, -86), Size = UDim2.fromOffset(84, 78), OnClick = function()
+			if confirm("skip" .. i, "Tap again to skip this order") then UI.Ask("SkipOrder", { slot = i }) end
+		end })
+		cards[i] = function(data)
+			local order = data.orders[i]
+			local waiting = not order or order.ready
+			go.Visible, skip.Visible, pay.Visible = not waiting, not waiting, not waiting
+			if waiting then
+				who.Text = "Next customer"
+				want.Text = ("Arriving in %ds"):format(math.max(0, math.ceil((order and order.ready or 0) - workspace:GetServerTimeNow())))
+				showToy(pic, nil)
+				return
+			end
+			local color = order.color and Config.ColorById[order.color]
+			who.Text = order.who .. " wants"
+			want.Text = ("%s%s %s"):format(Config.Rarities[order.rarity].name, order.rarity < #Config.Rarities and "+" or "", (color and color.name .. " " or "") .. Config.Kinds[order.kind].name)
+			pay.Text = COIN .. Format(Economy.OrderReward(data, order, data.passes.double))
+			showToy(pic, { kind = order.kind, opt = Config.Kinds[order.kind].options[1], color = order.color or "snow", addin = "none", rarity = 1, finish = "normal" })
+			local have = Economy.OrderMatch(data, order)
+			UI.Set(go, have and "Give toy" or "Make it", have and UI.Green or UI.Blue)
+		end
+	end
+	local shelf = new("Frame", { Parent = p.body, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 120), BackgroundTransparency = 1 })
+	for i, id in Config.PotionOrder do
+		local potion = Config.Potions[id]
+		local card = UI.Card({ Parent = shelf, Position = UDim2.new((i - 1) / 3, 3, 0, 6), Size = UDim2.new(1 / 3, -12, 1, -12), BackgroundColor3 = potion.color:Lerp(UI.White, 0.78) })
+		local title = UI.Label({ Parent = card, Position = UDim2.fromOffset(12, 14), Size = UDim2.new(1, -122, 0, 32), MaxSize = 24, TextXAlignment = LEFT })
+		local note = UI.Label({ Parent = card, Position = UDim2.fromOffset(12, 52), Size = UDim2.new(1, -122, 0, 30), MaxSize = 22, TextColor3 = UI.Purple, TextXAlignment = LEFT })
+		local drink = UI.Button({ Parent = card, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(96, 84), OnClick = function()
+			if UI.Ask("Drink", { id = id }) then UI.Sound("Stretch", 1.4); UI.Toast(potion.name .. "! " .. potion.desc .. " for 10 minutes", potion.color:Lerp(UI.Ink, 0.3)) end
+		end })
+		cards[#cards + 1] = function(data)
+			local left = (data.boosts[id] or 0) - workspace:GetServerTimeNow()
+			title.Text = potion.name
+			note.Text = left > 0 and ("%d:%02d left"):format(left // 60, left % 60) or potion.desc
+			UI.Set(drink, "Drink\nx" .. data.potions[id], data.potions[id] > 0 and UI.Green or UI.Grey)
+		end
+	end
+	function p.refresh(data) for _, fn in cards do fn(data) end end
+end
+function Panels.OrderReady(data)
+	for _, o in data.orders do
+		if not o.ready and Economy.OrderMatch(data, o) then return true end
+	end
+	return false
+end
+
+---------------------------------------------------------------- trading
+do
+	local p = UI.Panel("trade", "Trade", "toys", UI.Blue)
+	local trade = nil
+
+	local lobby = UI.Scroll({ Parent = p.body, Size = UDim2.fromScale(1, 1) }, UI.List(10))
+	local alone = UI.Label({ Parent = p.body, Position = UDim2.fromScale(0.1, 0.35), Size = UDim2.new(0.8, 0, 0, 80), MaxSize = 30, TextWrapped = true, TextColor3 = UI.Grey, Text = "Nobody else is here right now. Invite a friend: you both earn +10% factory income!" })
+	local names = ""
+	local function lobbyRefresh()
+		local list, key = {}, ""
+		for _, q in Players:GetPlayers() do
+			if q ~= Players.LocalPlayer then table.insert(list, q); key ..= q.UserId .. "," end
+		end
+		alone.Visible = #list == 0
+		if key == names then return end
+		names = key
+		UI.Clear(lobby)
+		for i, q in list do
+			local row = UI.Card({ Parent = lobby, LayoutOrder = i, Size = UDim2.new(1, -14, 0, 92) })
+			UI.Label({ Parent = row, Position = UDim2.fromOffset(18, 22), Size = UDim2.new(1, -230, 0, 46), Text = q.DisplayName, MaxSize = 32, TextXAlignment = LEFT })
+			UI.Button({ Parent = row, Text = "Ask to trade", MaxSize = 24, Color = UI.Green, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(190, 78), OnClick = function()
+				local res = UI.Ask("TradeRequest", { id = q.UserId })
+				if res then UI.Toast(res, UI.Green) end
+			end })
+		end
+	end
+
+	local room = new("Frame", { Parent = p.body, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false })
+	-- a small toy card; set(toy, marked) updates it
+	local function tile(parent, order, onClick)
+		local b = new("TextButton", { Parent = parent, LayoutOrder = order, Text = "", BackgroundColor3 = UI.Pale }, { UI.Corner(12), UI.Stroke(UI.Grey, 3) })
+		local pic = new("Frame", { Parent = b, Size = UDim2.new(1, 0, 1, -26), BackgroundTransparency = 1 })
+		local value = UI.Bright({ Parent = b, Position = UDim2.new(0, 2, 1, -28), Size = UDim2.new(1, -4, 0, 26), MaxSize = 20, TextColor3 = Color3.fromRGB(255, 220, 80) })
+		local mine = nil
+		if onClick then b.Activated:Connect(function() if mine then onClick(mine) end end) end
+		return function(toy, marked)
+			mine = toy
+			showToy(pic, toy)
+			value.Text = toy and COIN .. Format(Economy.Value(toy)) or ""
+			b.UIStroke.Color = toy and Config.Rarities[toy.rarity].color or UI.Grey
+			b.UIStroke.Thickness = marked and 7 or 3
+			b.BackgroundColor3 = toy and Config.Rarities[toy.rarity].color:Lerp(UI.White, 0.8) or UI.Pale
+		end, b
+	end
+	local function toggle(toy) if UI.Ask("TradeOffer", { id = toy.id }) then UI.Sound("Click") end end
+	local function side(x, onClick)
+		local head = UI.Label({ Parent = room, Position = UDim2.new(x, 6, 0, 0), Size = UDim2.new(0.5, -12, 0, 30), MaxSize = 25 })
+		local box = new("Frame", { Parent = room, Position = UDim2.new(x, 4, 0, 34), Size = UDim2.new(0.5, -10, 0, 206), BackgroundTransparency = 1 },
+			{ new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -8, 0.5, -6), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }) })
+		local slots = {}
+		for i = 1, Config.TRADE_SLOTS do slots[i] = tile(box, i, onClick) end
+		return head, slots
+	end
+	local myHead, mySlots = side(0, toggle)
+	local theirHead, theirSlots = side(0.5)
+	local bag = UI.Scroll({ Parent = room, Position = UDim2.fromOffset(0, 252), Size = UDim2.new(1, -216, 1, -252) }, UI.Grid(98, 92, 10))
+	local bagTiles = {}
+	local ready = UI.Button({ Parent = room, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 254), Size = UDim2.fromOffset(204, 88), MaxSize = 28, OnClick = function() UI.Ask("TradeReady") end })
+	UI.Button({ Parent = room, Text = "Cancel", Color = UI.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 350), Size = UDim2.fromOffset(204, 82), OnClick = function() UI.Ask("TradeCancel") end })
+
+	function p.refresh(data)
+		room.Visible, lobby.Visible = trade ~= nil, trade == nil
+		alone.Visible = false
+		p.title.Text = trade and "Trading with " .. trade.with or "Trade"
+		if not trade then return lobbyRefresh() end
+		myHead.Text = "You give" .. (trade.ready and "  ✔ Ready" or "")
+		theirHead.Text = "You get" .. (trade.theirReady and "  ✔ Ready" or "")
+		myHead.TextColor3 = trade.ready and UI.Green or UI.Ink
+		theirHead.TextColor3 = trade.theirReady and UI.Green or UI.Ink
+		local offered = {}
+		for i = 1, Config.TRADE_SLOTS do
+			mySlots[i](trade.mine[i])
+			theirSlots[i](trade.theirs[i])
+			if trade.mine[i] then offered[trade.mine[i].id] = true end
+		end
+		local free = {}
+		for _, toy in data.toys do
+			if not toy.locked and not Economy.LineOf(data, toy.id) then table.insert(free, toy) end
+		end
+		table.sort(free, function(a, b)
+			local va, vb = Economy.Value(a), Economy.Value(b)
+			if va == vb then return a.id < b.id end
+			return va > vb
+		end)
+		for i = 1, math.max(#free, #bagTiles) do
+			if not bagTiles[i] then
+				local set, b = tile(bag, i, toggle)
+				bagTiles[i] = { set = set, button = b }
+			end
+			bagTiles[i].button.Visible = free[i] ~= nil
+			if free[i] then bagTiles[i].set(free[i], offered[free[i].id]) end
+		end
+		UI.Set(ready, trade.ready and "Not ready" or "Ready!", trade.ready and UI.Grey or UI.Green)
+	end
+	-- closing the window ends the trade, so nobody is left waiting
+	function p.closed() if trade then task.spawn(UI.Ask, "TradeCancel") end end
+
+	function Panels.Trade(offer, message, good)
+		local started = offer and not trade
+		trade = offer
+		if started then UI.Open("trade") else UI.Refresh() end
+		if message then UI.Toast(message, good and UI.Green or UI.Red) end
+		if good then UI.Sound("Rare"); UI.Confetti(UI.Blue, 30) end
 	end
 end
 
@@ -630,7 +848,7 @@ do
 	local p = UI.Panel("settings", "Settings", "settings", UI.Grey)
 	local list = UI.Scroll({ Parent = p.body, Size = UDim2.fromScale(1, 1) }, UI.List(12))
 	local toggles = {}
-	for i, s in { { "sfx", "Sound effects" }, { "music", "Music" }, { "effects", "Fancy effects (turn off if laggy)" } } do
+	for i, s in { { "sfx", "Sound effects" }, { "music", "Music" }, { "effects", "Fancy effects (turn off if laggy)" }, { "trades", "Trade requests" } } do
 		local card = UI.Card({ Parent = list, LayoutOrder = i, Size = UDim2.new(1, -14, 0, 90) })
 		UI.Label({ Parent = card, Position = UDim2.fromOffset(18, 22), Size = UDim2.new(1, -210, 0, 44), Text = s[2], MaxSize = 30, TextXAlignment = LEFT })
 		local b = UI.Button({ Parent = card, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(160, 76), OnClick = function() UI.Ask("Setting", { key = s[1] }) end })

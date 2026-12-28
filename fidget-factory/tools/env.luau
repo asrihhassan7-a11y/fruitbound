@@ -5,7 +5,7 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local ltask = require("@lune/task")
 
-local Env = { errors = {} }
+local Env = { errors = {}, funnel = {} }
 local Instance = roblox.Instance
 
 ---------------------------------------------------------------- signals
@@ -80,6 +80,7 @@ end
 Env.prop = prop
 Env.screen = { X = 1280, Y = 660 }
 prop("RemoteFunction", "OnServerInvoke", nil)
+prop("UserInputService", "x_TouchEnabled", false)
 prop("Player", "Character", nil)
 prop("Player", "x_DisplayName", function(i) return i.Name end)
 prop("Player", "UserId", 0)
@@ -116,6 +117,12 @@ method("Players", "GetPlayers", function(i)
 	return list
 end)
 method("Players", "GetNameFromUserIdAsync", function(_, id) return "Name" .. id end)
+method("Players", "GetPlayerByUserId", function(i, id)
+	for _, c in i:GetChildren() do if c:IsA("Player") and c.UserId == id then return c end end
+	return nil
+end)
+method("Player", "IsFriendsWithAsync", function(_, id) return id == 777 end)
+method("AnalyticsService", "LogOnboardingFunnelStepEvent", function(_, _, step, name) table.insert(Env.funnel, step .. " " .. name) end)
 method("Player", "Kick", function(p, why) bag(p).kicked = why end)
 method("RemoteEvent", "FireClient", function(r, player, ...) Env.toClient(r, player, ...) end)
 method("RemoteEvent", "FireAllClients", function(r, ...) Env.toClient(r, nil, ...) end)
@@ -215,7 +222,7 @@ function Env.new()
 		scope.script = inst
 		-- Lune knows these properties but has no value for them, so scripts read a stand-in instead
 		local source = inst.Source:gsub("game%.JobId", '""')
-		for _, n in { "AbsoluteSize", "DisplayName", "IsPlaying", "ReducedMotionEnabled" } do source = source:gsub("%." .. n .. "%f[%W]", ".x_" .. n) end
+		for _, n in { "AbsoluteSize", "DisplayName", "IsPlaying", "ReducedMotionEnabled", "TouchEnabled" } do source = source:gsub("%." .. n .. "%f[%W]", ".x_" .. n) end
 		local fn = luau.load(source, { debugName = name or inst.Name, environment = scope, injectGlobals = true })
 		return fn()
 	end
@@ -239,7 +246,7 @@ function Env.install(game, root)
 	local shared = make("Folder", "FidgetFactory", game:GetService("ReplicatedStorage"))
 	for _, n in { "Config", "Economy", "ToyBuilder" } do make("ModuleScript", n, shared, "shared/" .. n .. ".luau") end
 	local server = make("Folder", "FidgetServer", game:GetService("ServerScriptService"))
-	for _, n in { "Codes", "Logic", "DataService", "PlotService", "WorldBuilder" } do make("ModuleScript", n, server, "server/" .. n .. ".luau") end
+	for _, n in { "Codes", "Logic", "DataService", "PlotService", "TradeService", "WorldBuilder" } do make("ModuleScript", n, server, "server/" .. n .. ".luau") end
 	local main = make("Script", "Main", server, "server/Main.server.luau")
 	local starter = game:GetService("StarterPlayer")
 	local scripts = starter:FindFirstChildOfClass("StarterPlayerScripts") or make("StarterPlayerScripts", "StarterPlayerScripts", starter)

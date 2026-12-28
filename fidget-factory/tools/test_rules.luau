@@ -52,7 +52,7 @@ end
 
 do -- hostile arguments never crash or change coins
 	local bad = { 0 / 0, -1, 1e308, "x", true, {}, ("a"):rep(5000), 1.5, false }
-	for _, name in { "Make", "CanMake", "Buy", "Sell", "SellAll", "Lock", "Fuse", "Load", "LevelLine", "Upgrade", "ClaimQuest", "ClaimAchievement", "ClaimGift", "Setting", "Redeem" } do
+	for _, name in { "Make", "CanMake", "Buy", "Sell", "SellAll", "Lock", "Fuse", "Load", "LevelLine", "Upgrade", "ClaimQuest", "ClaimAchievement", "ClaimGift", "Setting", "Redeem", "FillOrder", "SkipOrder", "Drink", "Theme" } do
 		for _, v in bad do
 			local d = Logic.Default()
 			d.daily = { day = 1000, streak = 1 }
@@ -130,12 +130,81 @@ do -- factory, rebirth, offline, gifts, quests, codes
 	check("expired code", not Logic.Redeem(d, { code = "OLD" }, env(), codes))
 end
 
+do -- orders, potions, themes, rebirth-gated toys
+	local R = g.env.Random.new(9)
+	local e = env({ rng = function() return R:NextNumber() end })
+	local d = Logic.Default()
+	check("three orders appear", Logic.RefreshOrders(d, e) and #d.orders == 3 and not Logic.RefreshOrders(d, e))
+	local o = d.orders[1]
+	check("empty handed order refused", not Logic.FillOrder(d, { slot = 1 }, e))
+	local function match(id, extra)
+		local t = { id = id, kind = o.kind, opt = "x", color = o.color or "lime", addin = "none", name = "t", rarity = o.rarity, finish = "normal" }
+		for k, v in extra or {} do t[k] = v end
+		return t
+	end
+	d.toys = { match(1, { finish = "golden" }), match(2), match(3, { locked = true }) }
+	d.lines[1].toy = 2
+	check("order takes a free toy, not locked or working", Economy.OrderMatch(d, o).id == 1)
+	d.lines[1].toy = 0
+	check("order takes the cheapest toy", Economy.OrderMatch(d, o).id == 2)
+	local coins = d.coins
+	check("order pays more than selling", (Logic.FillOrder(d, { slot = 1 }, e)) and d.coins - coins > 25 and #d.toys == 2 and d.stats.orders == 1)
+	check("filled order can't be filled again", not Logic.FillOrder(d, { slot = 1 }, e) and #d.toys == 2)
+	check("no new order before the wait", not Logic.RefreshOrders(d, e))
+	e.now += Config.ORDER_WAIT
+	check("new order after the wait", Logic.RefreshOrders(d, e) and d.orders[1].kind ~= nil)
+
+	d.potions.income = 9
+	check("potion starts", (Logic.Drink(d, { id = "income" }, e)) and Economy.Boosts(d, nil, e.now).income == 2 and d.potions.income == 8)
+	for _ = 1, 9 do Logic.Drink(d, { id = "income" }, e) end
+	check("potions stack to an hour, extras kept", d.boosts.income == e.now + 3600 and d.potions.income == 3, d.potions.income)
+	check("potion runs out", Economy.Boosts(d, nil, e.now + 3601).income == 1)
+	check("friend bonus is capped", near(Economy.Boosts(d, nil, e.now + 3601, 40).income, 1.5))
+
+	d.coins = 1e12
+	check("rebirth toy locked even when rich", not Logic.Buy(d, { what = "kind", id = "worm" }) and d.coins == 1e12)
+	check("rebirth theme locked even when rich", not Logic.Buy(d, { what = "theme", id = "lava" }) and not Logic.Theme(d, { id = "lava" }))
+	d.rebirths = 1
+	check("unlocks after rebirth", (Logic.Buy(d, { what = "kind", id = "worm" })) and (Logic.Buy(d, { what = "theme", id = "lava" })) and (Logic.Theme(d, { id = "lava" })) and d.theme == "lava")
+end
+
+do -- trading
+	local function side(n, base)
+		local d = Logic.Default()
+		for i = 1, n do d.toys[i] = { id = i, kind = "cube", opt = "Dice", color = "sky", addin = "none", name = base .. i, rarity = i % 7 + 1, finish = "normal" } end
+		d.nextId = n + 1
+		return d
+	end
+	local a, b = side(4, "a"), side(3, "b")
+	check("newcomer can't receive a locked toy type", not Logic.Trade({ data = a, offer = { 1 }, max = 30 }, { data = b, offer = {}, max = 30 }) and #a.toys == 4 and #b.toys == 3)
+	a.owned.kinds.cube, b.owned.kinds.cube = true, true
+	local function trade(x, y, mx, my) return Logic.Trade({ data = a, offer = x, max = mx or 30 }, { data = b, offer = y, max = my or 30 }) end
+	local function total() return #a.toys + #b.toys end
+	check("empty trade refused", not trade({}, {}))
+	check("self trade refused", not Logic.Trade({ data = a, offer = { 1 }, max = 30 }, { data = a, offer = { 2 }, max = 30 }))
+	check("same toy twice refused", not trade({ 1, 1 }, {}) and total() == 7)
+	check("toy they don't own refused", not trade({ 99 }, { 1 }) and total() == 7)
+	check("odd ids refused", not trade({ 0 / 0 }, { "x" }) and total() == 7)
+	a.toys[1].locked = true
+	check("locked toy refused", not trade({ 1 }, { 1 }) and total() == 7)
+	a.toys[1].locked = nil
+	a.lines[1].toy = 2
+	check("working toy refused", not trade({ 2 }, { 1 }) and total() == 7)
+	check("full toy box refused, nothing moves", not trade({}, { 1, 2 }, 5) and #a.toys == 4 and #b.toys == 3)
+	local coins = a.coins + b.coins
+	check("trade swaps", (trade({ 1, 3 }, { 2 })) and #a.toys == 3 and #b.toys == 4 and total() == 7)
+	local seen, clash = {}, false
+	for _, t in b.toys do if seen[t.id] then clash = true end; seen[t.id] = true end
+	check("ids stay unique", not clash and b.nextId == 6)
+	check("trading can't farm discovery coins", a.coins + b.coins == coins)
+end
+
 do -- a v1 "Squish Lab" save keeps everything
 	local old = { version = 1, coins = 777, owned = { addins = { glitter = true } }, inv = { glue = 3, activator = 0, dyes = { gold = 2 } },
 		toys = { { id = 4, kind = "spinner", opt = "Tri", color = "gold", addin = "stars", name = "Zoom" } }, nextId = 5, stats = { made = 4, plays = 90 } }
 	local d = Logic.Reconcile(old)
 	check("v1 save migrates", d.coins == 777 and d.toys[1].rarity == 1 and d.toys[1].finish == "normal" and d.owned.addins.glitter and d.inv.glue == 3
-		and d.inv.dyes.gold == 2 and d.nextId == 5 and d.stats.made == 4 and d.stats.sold == 0 and #d.lines == 1 and d.index.spinner_1)
+		and d.inv.dyes.gold == 2 and d.nextId == 5 and d.stats.made == 4 and d.stats.sold == 0 and #d.lines == 1 and d.index.spinner_1 and d.theme == "classic" and d.settings.trades and d.stats.orders == 0)
 	check("migration grants no coins", Logic.Reconcile(d).coins == 777)
 end
 
@@ -176,6 +245,13 @@ local function simulate(seed)
 		for _, toy in d.toys do if not best or Economy.Value(toy) > Economy.Value(best) then best = toy end end
 		held = best
 		if held and t % 2 == 0 then Logic.Play(d, held, 5, e) end -- one tap every two seconds
+		if e.now % 10 == 0 then -- fills every order it can and drinks every potion
+			Logic.RefreshOrders(d, e)
+			for i = 1, 3 do if Logic.FillOrder(d, { slot = i }, e) then mark("order") end end
+			for _, id in Config.PotionOrder do Logic.Drink(d, { id = id }, e) end
+			local b = Economy.Boosts(d, nil, e.now)
+			e.luck, e.income, e.play = b.luck, b.income, b.play
+		end
 		if t >= nextMake then
 			nextMake = t + 20
 			if #d.toys >= Economy.MaxToys(d) - 1 then Logic.SellAll(d, { max = 3 }, e) end
