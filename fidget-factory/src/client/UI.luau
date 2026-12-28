@@ -22,7 +22,8 @@ UI.Orange = Color3.fromRGB(255, 145, 40)
 UI.Blue = Color3.fromRGB(60, 150, 245)
 UI.Red = Color3.fromRGB(235, 75, 95)
 UI.Cream = Color3.fromRGB(255, 249, 252)
-UI.Ink = Color3.fromRGB(58, 36, 78)
+UI.Ink = Color3.fromRGB(42, 24, 60) -- text
+UI.Line = Color3.fromRGB(12, 10, 18) -- the thick outline around everything, same as in the icons
 UI.Grey = Color3.fromRGB(150, 140, 165)
 UI.Pale = Color3.fromRGB(243, 234, 250)
 UI.White = Color3.new(1, 1, 1)
@@ -40,7 +41,13 @@ end
 local new = UI.New
 
 function UI.Corner(r) return new("UICorner", { CornerRadius = UDim.new(0, r or 14) }) end
-function UI.Stroke(color, thickness) return new("UIStroke", { Color = color or UI.Ink, Thickness = thickness or 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) end
+function UI.Stroke(color, thickness) return new("UIStroke", { Color = color or UI.Line, Thickness = thickness or 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) end
+-- the shiny look: darker towards the bottom, with a soft white reflection near the top
+function UI.Gloss(target, radius, shine)
+	new("UIGradient", { Name = "Shade", Rotation = 90, Parent = target, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, UI.White), ColorSequenceKeypoint.new(0.45, Color3.fromRGB(245, 245, 245)), ColorSequenceKeypoint.new(1, Color3.fromRGB(196, 190, 206)) }) })
+	new("Frame", { Name = "Shine", Parent = target, Position = UDim2.new(0, 6, 0, 4), Size = UDim2.new(1, -12, shine or 0.34, 0), BackgroundColor3 = UI.White, BackgroundTransparency = 0.74, BorderSizePixel = 0, ZIndex = 0 }, { UI.Corner(radius or 12) })
+end
 function UI.Pad(x, y) return new("UIPadding", { PaddingLeft = UDim.new(0, x), PaddingRight = UDim.new(0, x), PaddingTop = UDim.new(0, y), PaddingBottom = UDim.new(0, y) }) end
 
 ---------------------------------------------------------------- motion + sound
@@ -112,8 +119,9 @@ end
 -- white text with a dark outline, readable on any color
 function UI.Bright(props)
 	props.TextColor3 = props.TextColor3 or UI.White
+	local size = props.MaxSize
 	local l = UI.Label(props)
-	new("UIStroke", { Color = UI.Ink, Thickness = 2.5, Parent = l })
+	new("UIStroke", { Color = UI.Line, Thickness = size and size >= 34 and 4 or 3, Parent = l })
 	return l
 end
 
@@ -138,10 +146,11 @@ function UI.Button(props)
 	local color, text, max = props.Color or UI.Pink, props.Text or "", props.MaxSize or 26
 	local onClick = props.OnClick
 	props.Color, props.Text, props.MaxSize, props.OnClick = nil, nil, nil, nil
-	local b = new("TextButton", { Text = "", AutoButtonColor = true, BackgroundColor3 = color, Size = UDim2.fromOffset(160, 74) }, { UI.Corner(16), UI.Stroke(UI.Ink, 3) })
+	local b = new("TextButton", { Text = "", AutoButtonColor = true, BackgroundColor3 = color, Size = UDim2.fromOffset(160, 74) }, { UI.Corner(18), UI.Stroke(UI.Line, 4) })
 	for k, v in props do if k ~= "Parent" then b[k] = v end end
 	-- raised bottom edge makes it look pressable
-	new("Frame", { Name = "Edge", Parent = b, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 12), BackgroundColor3 = shade(color), BorderSizePixel = 0, ZIndex = 0 }, { UI.Corner(14) })
+	new("Frame", { Name = "Edge", Parent = b, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 12), BackgroundColor3 = shade(color), BorderSizePixel = 0, ZIndex = 0 }, { UI.Corner(16) })
+	UI.Gloss(b)
 	local label = UI.Bright({ Name = "Label", Parent = b, Text = text, MaxSize = max, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 1, -16), ZIndex = 2 })
 	label.TextWrapped = true
 	b.Parent = props.Parent
@@ -162,7 +171,7 @@ function UI.Set(b, text, color)
 end
 
 function UI.Card(props)
-	local f = new("Frame", { BackgroundColor3 = UI.White }, { UI.Corner(16), UI.Stroke(Color3.fromRGB(215, 200, 230), 3) })
+	local f = new("Frame", { BackgroundColor3 = UI.White }, { UI.Corner(18), UI.Stroke(UI.Line, 3) })
 	for k, v in props do if k ~= "Parent" then f[k] = v end end
 	f.Parent = props.Parent
 	return f
@@ -171,9 +180,10 @@ end
 function UI.Bar(props)
 	local color = props.Color or UI.Green
 	props.Color = nil
-	local f = new("Frame", { BackgroundColor3 = UI.Ink:Lerp(UI.White, 0.75), ClipsDescendants = true }, { UI.Corner(12) })
+	local f = new("Frame", { BackgroundColor3 = UI.Ink:Lerp(UI.White, 0.75), ClipsDescendants = true }, { UI.Corner(12), UI.Stroke(UI.Line, 3) })
 	for k, v in props do if k ~= "Parent" then f[k] = v end end
 	new("Frame", { Name = "Fill", Parent = f, Size = UDim2.fromScale(0, 1), BackgroundColor3 = color }, { UI.Corner(12) })
+	UI.Gloss(f.Fill, 8, 0.4)
 	UI.Bright({ Name = "Label", Parent = f, Size = UDim2.new(1, 0, 1, -2), Position = UDim2.fromOffset(0, 1), MaxSize = 22, ZIndex = 2 })
 	f.Parent = props.Parent
 	return f
@@ -222,9 +232,11 @@ local dim = new("Frame", { Name = "Dim", Parent = UI.Layer, Size = UDim2.fromSca
 function UI.Panel(name, title, icon, color)
 	local f = new("Frame", { Name = name, Parent = UI.Layer, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -24, 1, -16),
 		BackgroundColor3 = UI.Cream, Visible = false, ZIndex = 5, Active = true },
-		{ UI.Corner(26), UI.Stroke(UI.Ink, 5), new("UISizeConstraint", { MaxSize = Vector2.new(980, 600) }) })
+		{ UI.Corner(26), UI.Stroke(UI.Line, 7), new("UISizeConstraint", { MaxSize = Vector2.new(980, 600) }) })
 	local head = new("Frame", { Name = "Head", Parent = f, Size = UDim2.new(1, 0, 0, 84), BackgroundColor3 = color }, { UI.Corner(26) })
 	new("Frame", { Name = "Square", Parent = head, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = color, BorderSizePixel = 0 })
+	new("Frame", { Name = "Shine", Parent = head, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 26), BackgroundColor3 = UI.White, BackgroundTransparency = 0.76, BorderSizePixel = 0 }, { UI.Corner(13) })
+	new("Frame", { Name = "Line", Parent = head, Position = UDim2.new(0, 0, 1, 0), Size = UDim2.new(1, 0, 0, 5), BackgroundColor3 = UI.Line, BorderSizePixel = 0 })
 	UI.Icon(icon, { Parent = head, Position = UDim2.fromOffset(18, 10), Size = UDim2.fromOffset(64, 64), ZIndex = 2 })
 	UI.Bright({ Name = "Title", Parent = head, Position = UDim2.fromOffset(94, 16), Size = UDim2.new(1, -370, 0, 52), Text = title, MaxSize = 42, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
 	-- the HUD is hidden behind menus, so every menu shows the money itself
@@ -289,7 +301,7 @@ function UI.Toast(text, color)
 	toastCount += 1
 	local l = new("TextLabel", { Parent = toastBox, LayoutOrder = toastCount, Text = text, FontFace = FONT, TextSize = 26, TextColor3 = UI.White, BackgroundColor3 = color or UI.Ink,
 		AutomaticSize = Enum.AutomaticSize.XY, TextWrapped = true }, { UI.Corner(18), UI.Pad(20, 10), UI.Stroke(UI.White, 3), new("UISizeConstraint", { MaxSize = Vector2.new(620, 120) }) })
-	new("UIStroke", { Color = UI.Ink, Thickness = 2, Parent = l })
+	new("UIStroke", { Color = UI.Line, Thickness = 3, Parent = l })
 	UI.Pop(l, 0.7, "open")
 	task.delay(2.8, l.Destroy, l)
 end
@@ -310,7 +322,7 @@ end
 local question = nil
 function UI.Question(text, yes, seconds, onYes)
 	if question then question:Destroy() end
-	local f = new("Frame", { Name = "Question", Parent = UI.Top, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 84), Size = UDim2.fromOffset(620, 92), BackgroundColor3 = UI.Cream, ZIndex = 15 }, { UI.Corner(20), UI.Stroke(UI.Ink, 4) })
+	local f = new("Frame", { Name = "Question", Parent = UI.Top, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 84), Size = UDim2.fromOffset(620, 92), BackgroundColor3 = UI.Cream, ZIndex = 15 }, { UI.Corner(20), UI.Stroke(UI.Line, 4) })
 	question = f
 	UI.Label({ Parent = f, Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -290, 1, -24), Text = text, TextWrapped = true, MaxSize = 26, ZIndex = 16 })
 	UI.Button({ Parent = f, Text = yes, Color = UI.Green, Position = UDim2.new(1, -262, 0, 7), Size = UDim2.fromOffset(166, 78), ZIndex = 16, OnClick = function() f:Destroy(); onYes() end })

@@ -39,7 +39,8 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------- top: coins, income, guide
-local pill = new("Frame", { Name = "Coins", Parent = hud, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(300, 66), BackgroundColor3 = UI.Cream }, { UI.Corner(33), UI.Stroke(UI.Ink, 4) })
+local pill = new("Frame", { Name = "Coins", Parent = hud, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(300, 66), BackgroundColor3 = UI.Cream }, { UI.Corner(33), UI.Stroke(UI.Line, 5) })
+UI.Gloss(pill, 28)
 UI.Icon("coin", { Parent = pill, Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(54, 54) })
 local coinLabel = UI.Label({ Parent = pill, Position = UDim2.fromOffset(70, 4), Size = UDim2.new(1, -84, 0, 36), Text = "0", MaxSize = 36, TextXAlignment = Enum.TextXAlignment.Left })
 local rateLabel = UI.Label({ Parent = pill, Position = UDim2.fromOffset(70, 38), Size = UDim2.new(1, -84, 0, 23), MaxSize = 21, TextColor3 = UI.Green, TextXAlignment = Enum.TextXAlignment.Left })
@@ -74,7 +75,8 @@ hudButton(right, 2, "Shops", "shop", UI.Pink, function() UI.Ask("Travel", { to =
 hudButton(right, 6, "Home", "home", UI.Orange, function() UI.Ask("Travel", { to = "home" }) end)
 
 ---------------------------------------------------------------- event banner + combo
-local banner = new("Frame", { Name = "Event", Parent = hud, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 6), Size = UDim2.fromOffset(350, 78), Visible = false }, { UI.Corner(18), UI.Stroke(UI.Ink, 4) })
+local banner = new("Frame", { Name = "Event", Parent = hud, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 6), Size = UDim2.fromOffset(350, 78), Visible = false }, { UI.Corner(18), UI.Stroke(UI.Line, 5) })
+UI.Gloss(banner)
 local bannerText = UI.Bright({ Parent = banner, Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -24, 0, 36), MaxSize = 29 })
 local bannerSub = UI.Bright({ Parent = banner, Position = UDim2.fromOffset(12, 40), Size = UDim2.new(1, -24, 0, 30), MaxSize = 21 })
 local meter = UI.Bar({ Name = "Party", Parent = hud, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 40), Size = UDim2.fromOffset(300, 40), Color = UI.Pink })

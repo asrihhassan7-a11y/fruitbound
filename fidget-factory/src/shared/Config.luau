@@ -49,6 +49,7 @@ Config.Sounds = {
 Config.Icons = {
 	activator = "", book = "", coin = "", color = "", craft = "", gift = "", glue = "",
 	plus = "", premium = "", sell = "", settings = "", shop = "", toys = "", trophy = "",
+	factory = "", upgrade = "", rebirth = "", home = "", pet = "", clock = "", star = "",
 }
 Config.Emoji = {
 	activator = "⚗️", book = "📖", coin = "🪙", color = "🎨", craft = "🧪", gift = "🎁", glue = "🧴",

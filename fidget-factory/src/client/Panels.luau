@@ -249,7 +249,7 @@ do
 		end
 		for id, b in colorButtons do
 			UI.Set(b, "x" .. (data.inv.dyes[id] or 0))
-			b.UIStroke.Color = design.color == id and UI.Pink or UI.Ink
+			b.UIStroke.Color = design.color == id and UI.Pink or UI.Line
 			b.UIStroke.Thickness = design.color == id and 6 or 2
 			b.BackgroundTransparency = (data.inv.dyes[id] or 0) > 0 and 0 or 0.55
 		end
@@ -302,7 +302,7 @@ do
 	local which, cards = nil, {}
 	local function add(order, what, id, name, price, color, icon)
 		local card = UI.Card({ Parent = list, LayoutOrder = order })
-		local swatch = new("Frame", { Parent = card, Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(72, 80), BackgroundColor3 = color }, { UI.Corner(16), UI.Stroke(UI.Ink, 3) })
+		local swatch = new("Frame", { Parent = card, Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(72, 80), BackgroundColor3 = color }, { UI.Corner(16), UI.Stroke(UI.Line, 3) })
 		if icon then UI.Icon(icon, { Parent = swatch, Size = UDim2.fromScale(1, 1) })
 		else new("Frame", { Parent = swatch, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(12, 40), BackgroundColor3 = UI.White, BackgroundTransparency = 0.45 }, { UI.Corner(6) }) end
 		UI.Label({ Parent = card, Position = UDim2.fromOffset(98, 14), Size = UDim2.new(1, -110, 0, 40), Text = name, MaxSize = 28, TextXAlignment = LEFT })
@@ -584,7 +584,7 @@ do
 	for i, t in Config.Themes do
 		local card = UI.Card({ Parent = list, LayoutOrder = i })
 		for c, color in { t.main or UI.Pink, t.floor or UI.Cream, t.accent or UI.White } do
-			new("Frame", { Parent = card, Position = UDim2.fromOffset(12 + (c - 1) * 44, 12), Size = UDim2.fromOffset(38, 48), BackgroundColor3 = color }, { UI.Corner(10), UI.Stroke(UI.Ink, 2) })
+			new("Frame", { Parent = card, Position = UDim2.fromOffset(12 + (c - 1) * 44, 12), Size = UDim2.fromOffset(38, 48), BackgroundColor3 = color }, { UI.Corner(10), UI.Stroke(UI.Line, 2) })
 		end
 		UI.Label({ Parent = card, Position = UDim2.fromOffset(148, 14), Size = UDim2.fromOffset(134, 46), Text = t.name, MaxSize = 25, TextWrapped = true })
 		local b = UI.Button({ Parent = card, Position = UDim2.fromOffset(12, 84), Size = UDim2.new(1, -24, 0, 80), OnClick = function()

@@ -33,6 +33,7 @@ local function guiJson(i)
 			elseif c:IsA("UIGridLayout") then m.cell, m.pad = u2(c.CellSize), u2(c.CellPadding)
 			elseif c:IsA("UITextSizeConstraint") then m.max, m.min = c.MaxTextSize, c.MinTextSize
 			elseif c:IsA("UISizeConstraint") then m.max = { c.MaxSize.X, c.MaxSize.Y }
+			elseif c:IsA("UIGradient") then m.grad = {}; for _, k in c.Color.Keypoints do table.insert(m.grad, { k.Time, rgb(k.Value) }) end
 			elseif c:IsA("UIScale") then m.s = c.Scale end
 			table.insert(out.mods, m)
 		elseif i.ClassName == "ViewportFrame" and c:IsA("Model") then
@@ -48,6 +49,7 @@ local function guiJson(i)
 	out.bg, out.bt = rgb(get(i, "BackgroundColor3", roblox.Color3.new(1, 1, 1))), get(i, "BackgroundTransparency", 0)
 	out.rot, out.clip = get(i, "Rotation", 0), get(i, "ClipsDescendants", false) or i.ClassName == "ScrollingFrame"
 	out.auto = get(i, "AutomaticSize", roblox.Enum.AutomaticSize.None).Name
+	if i:IsA("ImageLabel") then out.img = i.Image end
 	if i:IsA("TextLabel") or i:IsA("TextButton") or i:IsA("TextBox") then
 		out.text = get(i, "Text", "")
 		if out.text == "" and i:IsA("TextBox") then out.text = i.PlaceholderText end
@@ -73,6 +75,10 @@ live.run(main, "Main")
 local cam = Instance.new("Camera")
 cam.CFrame = CFrame.new(-62, 20, 6)
 live.workspace.CurrentCamera = cam
+if process.args[4] then -- show the PNG icons as they look once uploaded
+	local icons = live.require(shared.Config).Icons
+	for name in icons do icons[name] = name end
+end
 live.env.task.spawn(function() live.run(client, "Client") end)
 Env.sig(Players, "PlayerAdded"):Fire(p)
 task.wait(0.4)
