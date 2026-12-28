@@ -49,9 +49,13 @@ function Logic.Default()
 		potions = { luck = 1, income = 0, play = 0 },
 		boosts = { luck = 0, income = 0, play = 0 },
 		theme = "classic",
+		pets = {},
+		petsOn = {},
+		free = { day = 0, secs = 0, got = {} },
+		liked = { day = 0, ids = {} },
 		settings = { sfx = true, music = true, effects = true, trades = true },
 		lastSeen = 0,
-		stats = { made = 0, plays = 0, sold = 0, earned = 0, fused = 0, rares = 0, levels = 0, orders = 0, trades = 0 },
+		stats = { made = 0, plays = 0, sold = 0, earned = 0, fused = 0, rares = 0, levels = 0, orders = 0, trades = 0, hatched = 0, capsules = 0, likes = 0 },
 	}
 end
 
@@ -508,6 +512,133 @@ function Logic.Theme(data, args)
 	if not theme then return false, "Unknown theme" end
 	if theme.price > 0 and not data.owned.themes[args.id] then return false, "Unlock this theme first" end
 	data.theme = args.id
+	return true
+end
+
+---------------------------------------------------------------- pets
+local function hatch(data, egg, env)
+	local roll, list = env.rng(), Economy.EggOdds(egg)
+	local pet = list[1].pet
+	for _, e in list do
+		roll -= e.p
+		if roll < 0 then pet = e.pet break end
+	end
+	data.pets[pet.id] = (data.pets[pet.id] or 0) + 1
+	data.stats.hatched += 1
+	if #data.petsOn < Config.PET_SLOTS and not table.find(data.petsOn, pet.id) then table.insert(data.petsOn, pet.id) end
+	return pet.id
+end
+
+function Logic.Hatch(data, args, env)
+	local egg = type(args.egg) == "string" and Config.Eggs[args.egg]
+	if not egg then return false, "Unknown egg" end
+	if data.rebirths < (egg.rebirths or 0) then return false, ("Reach Rebirth %d first"):format(egg.rebirths) end
+	local count = args.count == 3 and 3 or 1
+	if data.coins < egg.price * count then return false, need(egg.price * count) end
+	data.coins -= egg.price * count
+	local got = {}
+	for i = 1, count do got[i] = hatch(data, args.egg, env) end
+	return true, { pets = got }
+end
+
+function Logic.EquipPet(data, args)
+	if not Economy.Pet(args.id) or (data.pets[args.id] or 0) < 1 then return false, "Pet not found" end
+	local at = table.find(data.petsOn, args.id)
+	if at then
+		table.remove(data.petsOn, at)
+	else
+		if #data.petsOn >= Config.PET_SLOTS then return false, ("Only %d pets can follow you"):format(Config.PET_SLOTS) end
+		table.insert(data.petsOn, args.id)
+	end
+	return true
+end
+
+function Logic.BestPets(data)
+	local keys = {}
+	for key, n in data.pets do
+		if n > 0 and Economy.Pet(key) then table.insert(keys, key) end
+	end
+	table.sort(keys, function(a, b)
+		local _, _, x = Economy.Pet(a)
+		local _, _, y = Economy.Pet(b)
+		if x == y then return a < b end
+		return x > y
+	end)
+	data.petsOn = {}
+	for i = 1, math.min(#keys, Config.PET_SLOTS) do data.petsOn[i] = keys[i] end
+	return true
+end
+
+function Logic.GoldPet(data, args)
+	local pet, gold = Economy.Pet(args.id)
+	if not pet then return false, "Pet not found" end
+	if gold then return false, "Already golden" end
+	if (data.pets[pet.id] or 0) < Config.PET_MERGE then return false, ("You need %d of the same pet"):format(Config.PET_MERGE) end
+	local key, left = pet.id .. "*", data.pets[pet.id] - Config.PET_MERGE
+	data.pets[pet.id] = left > 0 and left or nil
+	data.pets[key] = (data.pets[key] or 0) + 1
+	local at = table.find(data.petsOn, pet.id)
+	if at and left == 0 then
+		table.remove(data.petsOn, at)
+		if not table.find(data.petsOn, key) then table.insert(data.petsOn, key) end
+	end
+	return true, { pets = { key } }
+end
+
+---------------------------------------------------------------- capsules, play-time gifts, likes
+function Logic.Capsule(data, env)
+	local coins = Economy.Treat(data, Config.CAPSULE_COINS, Config.CAPSULE_SECONDS, env.double)
+	earn(data, coins)
+	data.stats.capsules += 1
+	local potion
+	if env.rng() < Config.CAPSULE_POTION then
+		potion = Config.PotionOrder[math.floor(env.rng() * #Config.PotionOrder) + 1]
+		data.potions[potion] += 1
+	end
+	return true, { coins = coins, potion = potion }
+end
+
+-- returns true when a gift just became ready or a new day started
+function Logic.PlayTime(data, seconds, env)
+	local day, changed = env.now // 86400, false
+	if data.free.day ~= day then
+		data.free = { day = day, secs = 0, got = {} }
+		changed = true
+	end
+	local before = data.free.secs
+	data.free.secs += seconds
+	for _, g in Config.FreeGifts do
+		if before < g.min * 60 and data.free.secs >= g.min * 60 then changed = true end
+	end
+	return changed
+end
+
+function Logic.ClaimFree(data, args, env)
+	local gift = type(args.slot) == "number" and Config.FreeGifts[args.slot]
+	if not gift then return false, "Unknown gift" end
+	local key = tostring(args.slot) -- text keys: a list with gaps doesn't survive saving
+	if data.free.day ~= env.now // 86400 or data.free.secs < gift.min * 60 then return false, "Keep playing to open this one" end
+	if data.free.got[key] then return false, "Already opened today" end
+	data.free.got[key] = true
+	if gift.coins then
+		local coins = Economy.Treat(data, gift.coins, gift.seconds, env.double)
+		earn(data, coins)
+		return true, { coins = coins }
+	elseif gift.potion then
+		data.potions[gift.potion] += 1
+		return true, { text = gift.text }
+	end
+	return true, { pets = { hatch(data, gift.egg, env) } }
+end
+
+function Logic.Like(data, owner, ownerId, env)
+	if data == owner then return false, "That's your own factory!" end
+	local day, key = env.now // 86400, tostring(ownerId)
+	if data.liked.day ~= day then data.liked = { day = day, ids = {} } end
+	if data.liked.ids[key] then return false, "You already liked this factory today" end
+	data.liked.ids[key] = true
+	owner.stats.likes += 1
+	for _, d in { data, owner } do earn(d, Economy.Treat(d, Config.LIKE_COINS, Config.LIKE_SECONDS)) end
 	return true
 end
 

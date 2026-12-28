@@ -140,13 +140,49 @@ end
 
 function Economy.AchievementReward(tier) return Config.AchievementCoins[tier] end
 
--- every temporary multiplier in one place: server event, potions, friends in the server
+-- pets are stored as counts: data.pets["kitty"] = 4, golden ones under "kitty*"
+function Economy.Pet(key)
+	if type(key) ~= "string" then return nil end
+	local gold = key:sub(-1) == "*"
+	local pet = Config.PetById[gold and key:sub(1, -2) or key]
+	if not pet then return nil end
+	return pet, gold, pet.bonus * (gold and Config.PET_GOLD or 1)
+end
+
+function Economy.PetBonus(data)
+	local total = 0
+	for _, key in data.petsOn do
+		local _, _, bonus = Economy.Pet(key)
+		total += bonus or 0
+	end
+	return total
+end
+
+function Economy.EggOdds(egg)
+	local list, total = {}, 0
+	for _, p in Config.Pets do
+		if p.egg == egg then
+			total += p.weight
+			table.insert(list, { pet = p, p = p.weight })
+		end
+	end
+	for _, e in list do e.p /= total end
+	return list
+end
+
+-- a small reward that grows with the player
+function Economy.Treat(data, coins, seconds, double)
+	return math.floor(coins * Economy.RebirthMult(data) + seconds * Economy.Income(data, double))
+end
+
+-- every multiplier on top of the factory in one place: event, potions, friends, pets
 function Economy.Boosts(data, event, now, friends)
 	local function potion(id) return (data.boosts[id] or 0) > now and Config.Potions[id].mult or 1 end
+	local pets = 1 + Economy.PetBonus(data)
 	return {
 		luck = potion("luck") * (event and event.luck or 1),
-		income = potion("income") * (event and event.income or 1) * (1 + Config.FRIEND_BONUS * math.min(friends or 0, Config.FRIEND_MAX)),
-		play = potion("play") * (event and event.play or 1),
+		income = potion("income") * (event and event.income or 1) * (1 + Config.FRIEND_BONUS * math.min(friends or 0, Config.FRIEND_MAX)) * pets,
+		play = potion("play") * (event and event.play or 1) * pets,
 	}
 end
 

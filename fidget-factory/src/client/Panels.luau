@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("FidgetFactory")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Economy"))
+local ToyBuilder = require(Shared:WaitForChild("ToyBuilder"))
 local Store = require(script.Parent:WaitForChild("Store"))
 local UI = require(script.Parent:WaitForChild("UI"))
 
@@ -62,8 +63,9 @@ local revealed = nil
 local function closeReveal() reveal.Visible = false end
 reveal.Activated:Connect(closeReveal)
 UI.Button({ Parent = revealBox, Text = "Keep & play", Color = UI.Green, Position = UDim2.new(0.5, -290, 1, -86), Size = UDim2.fromOffset(280, 78), ZIndex = 24, OnClick = closeReveal })
-UI.Button({ Parent = revealBox, Text = "Put in factory", Color = UI.Orange, Position = UDim2.new(0.5, 10, 1, -86), Size = UDim2.fromOffset(280, 78), ZIndex = 24, OnClick = function()
+local revealUse = UI.Button({ Parent = revealBox, Text = "Put in factory", Color = UI.Orange, Position = UDim2.new(0.5, 10, 1, -86), Size = UDim2.fromOffset(280, 78), ZIndex = 24, OnClick = function()
 	closeReveal()
+	if not revealed then return UI.Open("pets") end
 	-- an empty line first, otherwise the one running the least valuable toy
 	local best, low = 1, math.huge
 	for i, line in Store.data.lines do
@@ -77,7 +79,36 @@ UI.Button({ Parent = revealBox, Text = "Put in factory", Color = UI.Orange, Posi
 	end
 end })
 
+-- pets = list of pet keys; the best one gets the spotlight
+function Panels.RevealPets(keys)
+	local best, top = keys[1], -1
+	for _, key in keys do
+		local _, _, bonus = Economy.Pet(key)
+		if bonus > top then best, top = key, bonus end
+	end
+	local pet, gold = Economy.Pet(best)
+	local r, others = Config.Rarities[pet.rarity], {}
+	local skipped = false
+	for _, key in keys do
+		if key == best and not skipped then skipped = true else table.insert(others, (Economy.Pet(key).name)) end
+	end
+	revealed = nil
+	revealTitle.Text = (gold and "GOLDEN " or "") .. pet.name:upper() .. "!"
+	revealTitle.TextColor3 = gold and Color3.fromRGB(255, 215, 80) or r.color:Lerp(UI.White, 0.25)
+	revealName.Text = ("+%d%% factory and tap coins"):format(math.floor(top * 100 + 0.5))
+	revealInfo.Text = #others > 0 and "Also hatched: " .. table.concat(others, ", ") or ""
+	for _, ray in rays:GetChildren() do ray.BackgroundColor3 = r.color end
+	rays.Visible = true
+	showToy(revealToy, ToyBuilder.PetToy(pet.id, gold), { Size = UDim2.fromScale(1, 1), ZIndex = 23 })
+	UI.Set(revealUse, "My pets", UI.Orange)
+	reveal.Visible = true
+	UI.Pop(revealBox, 0.5, "reveal")
+	UI.Sound(pet.rarity >= 4 and "Rare" or "Make", 1.1)
+	if pet.rarity >= 4 or gold then UI.Confetti(r.color, 50) end
+end
+
 function Panels.Reveal(result)
+	UI.Set(revealUse, "Put in factory", UI.Orange)
 	local toy = result.toy
 	revealed = toy
 	local r = Config.Rarities[toy.rarity]
@@ -605,6 +636,118 @@ function Panels.OrderReady(data)
 		if not o.ready and Economy.OrderMatch(data, o) then return true end
 	end
 	return false
+end
+
+---------------------------------------------------------------- pets
+do
+	local p = UI.Panel("pets", "Pets", "pet", UI.Blue)
+	local list = UI.Scroll({ Parent = p.body, Size = UDim2.fromScale(1, 1) }, UI.List(10))
+	local eggs = new("Frame", { Parent = list, LayoutOrder = 1, Size = UDim2.new(1, -14, 0, 226), BackgroundTransparency = 1 })
+	local rows = {}
+	for i, id in Config.EggOrder do
+		local egg = Config.Eggs[id]
+		local card = UI.Card({ Parent = eggs, Position = UDim2.new((i - 1) / 3, 3, 0, 3), Size = UDim2.new(1 / 3, -10, 1, -6), BackgroundColor3 = egg.color:Lerp(UI.White, 0.7) })
+		UI.Label({ Parent = card, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 30), Text = egg.name, MaxSize = 26 })
+		local pic = new("Frame", { Parent = card, Position = UDim2.fromOffset(4, 38), Size = UDim2.fromOffset(104, 96), BackgroundTransparency = 1 })
+		showToy(pic, ToyBuilder.EggToy(id))
+		local odds = {}
+		for _, e in Economy.EggOdds(id) do table.insert(odds, ("%s %s"):format(e.pet.name, Economy.Percent(e.p))) end
+		UI.Label({ Parent = card, Position = UDim2.fromOffset(112, 36), Size = UDim2.new(1, -120, 0, 98), Text = table.concat(odds, "\n"), MaxSize = 22, TextColor3 = UI.Purple })
+		local function buy(count)
+			return function()
+				local data = Store.data
+				if data.rebirths < (egg.rebirths or 0) then return UI.Toast(("%s unlocks at Rebirth %d"):format(egg.name, egg.rebirths)) end
+				local res = UI.Ask("Hatch", { egg = id, count = count })
+				if res then Panels.RevealPets(res.pets) end
+			end
+		end
+		local one = UI.Button({ Parent = card, Position = UDim2.new(0, 8, 1, -84), Size = UDim2.new(0.62, -10, 0, 76), OnClick = buy(1) })
+		local three = UI.Button({ Parent = card, Position = UDim2.new(0.62, 4, 1, -84), Size = UDim2.new(0.38, -12, 0, 76), OnClick = buy(3) })
+		table.insert(rows, function(data)
+			local early = data.rebirths < (egg.rebirths or 0)
+			UI.Set(one, early and "🔒 Rebirth " .. egg.rebirths or "Hatch\n" .. COIN .. Format(egg.price), not early and afford(egg.price) and UI.Green or UI.Grey)
+			UI.Set(three, "x3", not early and afford(egg.price * 3) and UI.Green or UI.Grey)
+		end)
+	end
+	local bar = new("Frame", { Parent = list, LayoutOrder = 2, Size = UDim2.new(1, -14, 0, 76), BackgroundTransparency = 1 })
+	local note = UI.Label({ Parent = bar, Position = UDim2.fromOffset(6, 16), Size = UDim2.new(1, -230, 0, 44), MaxSize = 27, TextColor3 = UI.Green, TextXAlignment = LEFT })
+	local bestB = UI.Button({ Parent = bar, Text = "Equip best", Color = UI.Pink, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(200, 76), OnClick = function() UI.Ask("BestPets") end })
+	local grid = new("Frame", { Parent = list, LayoutOrder = 3, BackgroundTransparency = 1, Size = UDim2.new(1, -14, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, { UI.Grid(292, 178, 12) })
+	-- strongest first; golden twins sit next to their normal pet
+	local order = {}
+	for _, pet in Config.Pets do
+		for _, key in { pet.id, pet.id .. "*" } do table.insert(order, key) end
+	end
+	for i, key in order do
+		local pet, gold, bonus = Economy.Pet(key)
+		local card = nil
+		table.insert(rows, function(data)
+			local n = data.pets[key] or 0
+			if n < 1 then
+				if card then card.Visible = false end
+				return
+			end
+			if not card then -- built the first time you own it
+				card = UI.Card({ Parent = grid, LayoutOrder = -i, BackgroundColor3 = (gold and Color3.fromRGB(255, 205, 60) or Config.Rarities[pet.rarity].color):Lerp(UI.White, 0.75) })
+				local pic = new("Frame", { Parent = card, Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(100, 88), BackgroundTransparency = 1 })
+				showToy(pic, ToyBuilder.PetToy(pet.id, gold))
+				UI.Label({ Name = "Title", Parent = card, Position = UDim2.fromOffset(106, 14), Size = UDim2.new(1, -114, 0, 34), MaxSize = 24 })
+				UI.Label({ Parent = card, Position = UDim2.fromOffset(106, 50), Size = UDim2.new(1, -114, 0, 32), Text = ("+%d%%"):format(math.floor(bonus * 100 + 0.5)), MaxSize = 26, TextColor3 = UI.Green })
+				UI.Button({ Name = "Use", Parent = card, Position = UDim2.new(0, 8, 1, -84), Size = UDim2.new(gold and 1 or 0.5, gold and -16 or -12, 0, 76), OnClick = function() UI.Ask("EquipPet", { id = key }) end })
+				if not gold then
+					UI.Button({ Name = "Gold", Parent = card, Position = UDim2.new(0.5, 4, 1, -84), Size = UDim2.new(0.5, -12, 0, 76), OnClick = function()
+						local res = UI.Ask("GoldPet", { id = key })
+						if res then Panels.RevealPets(res.pets) end
+					end })
+				end
+			end
+			card.Visible = true
+			card.Title.Text = (gold and "Gold " or "") .. pet.name .. (n > 1 and " x" .. n or "")
+			local on = table.find(data.petsOn, key) ~= nil
+			UI.Set(card.Use, on and "Following" or "Equip", on and UI.Pink or UI.Purple)
+			if not gold then UI.Set(card.Gold, ("Gold\n%d/%d"):format(math.min(n, Config.PET_MERGE), Config.PET_MERGE), n >= Config.PET_MERGE and UI.Orange or UI.Grey) end
+		end)
+	end
+	function p.refresh(data)
+		local any = next(data.pets) ~= nil
+		bestB.Visible = any
+		note.Text = any and ("%d/%d following  •  +%d%% coins"):format(#data.petsOn, Config.PET_SLOTS, math.floor(Economy.PetBonus(data) * 100 + 0.5)) or "Hatch an egg! Pets follow you and boost your coins."
+		for _, fn in rows do fn(data) end
+	end
+end
+
+---------------------------------------------------------------- play-time gifts
+local function playedToday(data) return data.free.secs + (os.clock() - (Store.at or os.clock())) end
+function Panels.FreeReady(data)
+	for i, g in Config.FreeGifts do
+		if data.free.secs >= g.min * 60 and not data.free.got[tostring(i)] then return true end
+	end
+	return false
+end
+do
+	local p = UI.Panel("free", "Play Gifts", "clock", UI.Orange)
+	UI.Label({ Parent = p.body, Size = UDim2.new(1, 0, 0, 40), Text = "Free gifts for playing today. New ones every day!", MaxSize = 27, TextColor3 = UI.Purple })
+	local cells = {}
+	for i, g in Config.FreeGifts do
+		local card = UI.Card({ Parent = p.body, Position = UDim2.new((i - 1) / #Config.FreeGifts, 4, 0, 52), Size = UDim2.new(1 / #Config.FreeGifts, -12, 1, -58) })
+		UI.Bright({ Parent = card, Position = UDim2.fromOffset(4, 10), Size = UDim2.new(1, -8, 0, 32), Text = g.min .. " min", MaxSize = 27 })
+		UI.Icon(g.coins and "coin" or g.egg and "pet" or Config.Potions[g.potion].icon, { Parent = card, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(84, 84) })
+		local label = UI.Label({ Parent = card, Position = UDim2.new(0, 6, 1, -156), Size = UDim2.new(1, -12, 0, 58), MaxSize = 23, TextWrapped = true })
+		local b = UI.Button({ Parent = card, Position = UDim2.new(0, 8, 1, -90), Size = UDim2.new(1, -16, 0, 80), OnClick = function()
+			local res = UI.Ask("ClaimFree", { slot = i })
+			if not res then return end
+			UI.Sound("Rare")
+			if res.pets then Panels.RevealPets(res.pets) else UI.Toast(res.coins and ("+%s%s!"):format(COIN, Format(res.coins)) or "You got a " .. res.text .. "!", UI.Green) end
+		end })
+		cells[i] = function(data)
+			local left = g.min * 60 - playedToday(data)
+			local got = data.free.got[tostring(i)]
+			label.Text = g.coins and COIN .. Format(Economy.Treat(data, g.coins, g.seconds, data.passes.double)) or g.text
+			UI.Set(b, got and "✔ Got it" or data.free.secs >= g.min * 60 and "Open!" or ("%d:%02d"):format(math.max(left, 0) // 60, math.max(left, 0) % 60), not got and data.free.secs >= g.min * 60 and UI.Green or UI.Grey)
+			card.BackgroundColor3 = got and Color3.fromRGB(190, 235, 200) or UI.Pale
+		end
+	end
+	function p.refresh(data) for _, fn in cells do fn(data) end end
 end
 
 ---------------------------------------------------------------- trading

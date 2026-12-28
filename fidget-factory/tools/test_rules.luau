@@ -52,7 +52,7 @@ end
 
 do -- hostile arguments never crash or change coins
 	local bad = { 0 / 0, -1, 1e308, "x", true, {}, ("a"):rep(5000), 1.5, false }
-	for _, name in { "Make", "CanMake", "Buy", "Sell", "SellAll", "Lock", "Fuse", "Load", "LevelLine", "Upgrade", "ClaimQuest", "ClaimAchievement", "ClaimGift", "Setting", "Redeem", "FillOrder", "SkipOrder", "Drink", "Theme" } do
+	for _, name in { "Make", "CanMake", "Buy", "Sell", "SellAll", "Lock", "Fuse", "Load", "LevelLine", "Upgrade", "ClaimQuest", "ClaimAchievement", "ClaimGift", "Setting", "Redeem", "FillOrder", "SkipOrder", "Drink", "Theme", "Hatch", "EquipPet", "GoldPet", "ClaimFree" } do
 		for _, v in bad do
 			local d = Logic.Default()
 			d.daily = { day = 1000, streak = 1 }
@@ -168,6 +168,54 @@ do -- orders, potions, themes, rebirth-gated toys
 	check("unlocks after rebirth", (Logic.Buy(d, { what = "kind", id = "worm" })) and (Logic.Buy(d, { what = "theme", id = "lava" })) and (Logic.Theme(d, { id = "lava" })) and d.theme == "lava")
 end
 
+do -- pets
+	local d, e = Logic.Default(), env()
+	d.coins = 2999
+	check("egg needs coins", not Logic.Hatch(d, { egg = "cozy" }, e) and d.coins == 2999)
+	d.coins = 9000
+	local ok, res = Logic.Hatch(d, { egg = "cozy", count = 3 }, e)
+	check("hatch three", ok and #res.pets == 3 and d.coins == 0 and d.stats.hatched == 3 and d.pets.chick == 3)
+	check("odd counts mean one", (function() d.coins = 3000 return (Logic.Hatch(d, { egg = "cozy", count = -5 }, env({ rng = function() return 0 end }))) and d.coins == 0 end)() and d.pets.kitty == 1)
+	d.coins = 1e12
+	check("rebirth egg locked even when rich", not Logic.Hatch(d, { egg = "cosmic" }, e) and d.coins == 1e12)
+	check("first pets follow by themselves", #d.petsOn == 2 and near(Economy.PetBonus(d), 0.18), Economy.PetBonus(d))
+	check("pets boost factory and taps, not luck", near(Economy.Boosts(d, nil, e.now).income, 1.18) and near(Economy.Boosts(d, nil, e.now).play, 1.18) and Economy.Boosts(d, nil, e.now).luck == 1)
+	check("golden from three", (Logic.GoldPet(d, { id = "chick" })) and d.pets.chick == nil and d.pets["chick*"] == 1 and table.find(d.petsOn, "chick*") ~= nil and table.find(d.petsOn, "chick") == nil)
+	check("golden is twice as good", near(Economy.PetBonus(d), 0.33))
+	check("no golden from golden or from two", not Logic.GoldPet(d, { id = "chick*" }) and not Logic.GoldPet(d, { id = "kitty" }))
+	check("can't equip a pet you don't own", not Logic.EquipPet(d, { id = "unicorn" }) and not Logic.EquipPet(d, { id = "kitty*" }))
+	d.pets = { kitty = 1, puppy = 1, bunny = 1, frog = 9, tiger = 1 }
+	Logic.BestPets(d)
+	check("equip best", table.concat(d.petsOn, ",") == "tiger,frog,bunny", table.concat(d.petsOn, ","))
+	check("only three follow", not Logic.EquipPet(d, { id = "kitty" }) and (Logic.EquipPet(d, { id = "frog" })) and (Logic.EquipPet(d, { id = "kitty" })) and #d.petsOn == 3)
+	for id in Config.Eggs do
+		local total = 0
+		for _, x in Economy.EggOdds(id) do total += x.p end
+		check("egg odds add up: " .. id, near(total, 1))
+	end
+	d.coins = 1e12
+	Logic.Rebirth(d)
+	check("pets survive rebirth", d.pets.tiger == 1 and #d.petsOn == 3)
+end
+
+do -- capsules, play-time gifts, likes
+	local d, e = Logic.Default(), env()
+	local coins = d.coins
+	check("capsule pays", (Logic.Capsule(d, e)) and d.coins - coins == Config.CAPSULE_COINS and d.stats.capsules == 1)
+	Logic.PlayTime(d, 0, e)
+	check("play gift too early", not Logic.ClaimFree(d, { slot = 1 }, e))
+	check("play gift becomes ready once", Logic.PlayTime(d, 180, e) and not Logic.PlayTime(d, 1, e))
+	check("play gift opens once", (Logic.ClaimFree(d, { slot = 1 }, e)) and not Logic.ClaimFree(d, { slot = 1 }, e))
+	Logic.PlayTime(d, 3600, e)
+	local _, res = Logic.ClaimFree(d, { slot = 5 }, e)
+	check("hour gift is a pet", res.pets ~= nil and d.pets[res.pets[1]] == 1)
+	local tomorrow = env({ now = e.now + 86400 })
+	check("yesterday's time doesn't count today", not Logic.ClaimFree(d, { slot = 2 }, tomorrow) and Logic.PlayTime(d, 1, tomorrow) and d.free.secs == 1)
+	local o = Logic.Default()
+	check("like once a day", (Logic.Like(d, o, 5, e)) and not Logic.Like(d, o, 5, e) and o.stats.likes == 1 and (Logic.Like(d, o, 5, tomorrow)))
+	check("no liking yourself", not Logic.Like(d, d, 6, e))
+end
+
 do -- trading
 	local function side(n, base)
 		local d = Logic.Default()
@@ -252,6 +300,17 @@ local function simulate(seed)
 			local b = Economy.Boosts(d, nil, e.now)
 			e.luck, e.income, e.play = b.luck, b.income, b.play
 		end
+		if e.now % 20 == 0 then Logic.Capsule(d, e) end
+		Logic.PlayTime(d, 1, e)
+		if t % 30 == 0 then
+			for i = 1, #Config.FreeGifts do Logic.ClaimFree(d, { slot = i }, e) end
+			for i = #Config.EggOrder, 1, -1 do -- spends up to a fifth of its money on eggs
+				local egg = Config.EggOrder[i]
+				if d.coins > Config.Eggs[egg].price * 5 and Logic.Hatch(d, { egg = egg }, e) then mark(egg) break end
+			end
+			for _, pet in Config.Pets do Logic.GoldPet(d, { id = pet.id }) end
+			Logic.BestPets(d)
+		end
 		if t >= nextMake then
 			nextMake = t + 20
 			if #d.toys >= Economy.MaxToys(d) - 1 then Logic.SellAll(d, { max = 3 }, e) end
@@ -282,7 +341,7 @@ local function simulate(seed)
 end
 
 do -- median of several lucky and unlucky runs
-	local runs, keys = {}, { "line2", "line3", "popit", "line4", "cube", "orb", "line5", "line6", "rebirth1", "rebirth2", "rebirth3" }
+	local runs, keys = {}, { "line2", "line3", "popit", "line4", "cube", "orb", "line5", "line6", "rebirth1", "rebirth2", "rebirth3", "cozy", "jungle", "cosmic" }
 	for seed = 1, 15 do runs[seed] = simulate(seed * 977) end
 	local mid, s = {}, {}
 	for _, k in keys do

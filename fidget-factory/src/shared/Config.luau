@@ -53,7 +53,7 @@ Config.Icons = {
 Config.Emoji = {
 	activator = "⚗️", book = "📖", coin = "🪙", color = "🎨", craft = "🧪", gift = "🎁", glue = "🧴",
 	plus = "➕", premium = "💎", sell = "💰", settings = "⚙️", shop = "🛒", toys = "🧸", trophy = "🏆",
-	factory = "🏭", rebirth = "🔄", upgrade = "🚀", home = "🏠", lock = "🔒", star = "⭐", fuse = "✨",
+	factory = "🏭", rebirth = "🔄", upgrade = "🚀", home = "🏠", pet = "🐾", heart = "❤️", clock = "⏰", lock = "🔒", star = "⭐", fuse = "✨",
 }
 
 ---------------------------------------------------------------- toys
@@ -137,8 +137,8 @@ Config.Upgrades = {
 	bag = { name = "Toy Box", desc = "+5 toy storage", icon = "plus", max = 10, cost = 400, growth = 2.2 },
 }
 
-Config.REBIRTH_COST = 25000000
-Config.REBIRTH_GROWTH = 100
+Config.REBIRTH_COST = 250000000
+Config.REBIRTH_GROWTH = 800
 Config.INDEX_BONUS = 0.01 -- factory income per discovered entry
 Config.IndexReward = { 25, 60, 200, 1000, 6000, 30000, 200000 } -- by rarity
 
@@ -154,6 +154,8 @@ Config.Quests = {
 	{ id = "fuse1", stat = "fused", goal = 1, text = "Fuse toys once" },
 	{ id = "order3", stat = "orders", goal = 3, text = "Fill 3 customer orders" },
 	{ id = "order6", stat = "orders", goal = 6, text = "Fill 6 customer orders" },
+	{ id = "hatch3", stat = "hatched", goal = 3, text = "Hatch 3 pets" },
+	{ id = "capsule10", stat = "capsules", goal = 10, text = "Grab 10 capsules" },
 	{ id = "level10", stat = "levels", goal = 10, text = "Upgrade machines 10 times" },
 }
 Config.Achievements = {
@@ -163,6 +165,8 @@ Config.Achievements = {
 	{ id = "earned", stat = "earned", text = "Earn %s coins", tiers = { 1e3, 1e5, 1e7, 1e9, 1e12 } },
 	{ id = "rares", stat = "rares", text = "Make %s Rare+ toys", tiers = { 1, 10, 50, 250, 1000 } },
 	{ id = "orders", stat = "orders", text = "Fill %s orders", tiers = { 1, 15, 75, 300, 1000 } },
+	{ id = "hatched", stat = "hatched", text = "Hatch %s pets", tiers = { 1, 30, 150, 600, 3000 } },
+	{ id = "capsules", stat = "capsules", text = "Grab %s capsules", tiers = { 10, 100, 500, 2000, 10000 } },
 	{ id = "fused", stat = "fused", text = "Fuse %s times", tiers = { 1, 10, 50, 200, 1000 } },
 }
 Config.AchievementCoins = { 100, 1000, 15000, 250000, 5000000 }
@@ -205,6 +209,47 @@ Config.TRADE_SLOTS = 6
 Config.TRADE_COUNTDOWN = 3
 Config.TRADE_TIMEOUT = 20 -- seconds a request stays open
 
+---------------------------------------------------------------- pets (coins only, never Robux; odds are shown)
+Config.PET_SLOTS = 3
+Config.PET_MERGE = 3 -- this many of one pet make its golden version
+Config.PET_GOLD = 2 -- golden pets give this many times the bonus
+Config.EggOrder = { "cozy", "jungle", "cosmic" }
+Config.Eggs = {
+	cozy = { name = "Cozy Egg", price = 3000, color = Color3.fromRGB(255, 190, 215), spots = Color3.fromRGB(255, 120, 170) },
+	jungle = { name = "Jungle Egg", price = 1500000, color = Color3.fromRGB(150, 225, 130), spots = Color3.fromRGB(60, 150, 80) },
+	cosmic = { name = "Cosmic Egg", price = 500000000, rebirths = 1, color = Color3.fromRGB(110, 80, 200), spots = Color3.fromRGB(120, 235, 255) },
+}
+-- bonus is added to factory income and tap coins; rarity only picks the color
+Config.Pets = {
+	{ id = "kitty", name = "Kitty", egg = "cozy", weight = 50, bonus = 0.03, rarity = 1, ears = "point", color = Color3.fromRGB(255, 175, 95) },
+	{ id = "puppy", name = "Puppy", egg = "cozy", weight = 30, bonus = 0.05, rarity = 2, ears = "flop", color = Color3.fromRGB(200, 145, 100) },
+	{ id = "bunny", name = "Bunny", egg = "cozy", weight = 15, bonus = 0.08, rarity = 3, ears = "long", color = Color3.fromRGB(255, 240, 245) },
+	{ id = "chick", name = "Chick", egg = "cozy", weight = 5, bonus = 0.15, rarity = 5, ears = "tuft", color = Color3.fromRGB(255, 225, 80) },
+	{ id = "frog", name = "Frog", egg = "jungle", weight = 50, bonus = 0.12, rarity = 1, ears = "round", color = Color3.fromRGB(110, 210, 95) },
+	{ id = "panda", name = "Panda", egg = "jungle", weight = 30, bonus = 0.17, rarity = 2, ears = "round", dark = true, color = Color3.fromRGB(250, 250, 250) },
+	{ id = "tiger", name = "Tiger", egg = "jungle", weight = 15, bonus = 0.25, rarity = 3, ears = "point", stripes = true, color = Color3.fromRGB(255, 150, 50) },
+	{ id = "parrot", name = "Parrot", egg = "jungle", weight = 5, bonus = 0.4, rarity = 5, ears = "tuft", wings = true, color = Color3.fromRGB(240, 70, 80) },
+	{ id = "alien", name = "Alien", egg = "cosmic", weight = 50, bonus = 0.3, rarity = 1, ears = "bulb", color = Color3.fromRGB(140, 245, 160) },
+	{ id = "robot", name = "Robot", egg = "cosmic", weight = 30, bonus = 0.4, rarity = 2, ears = "bulb", box = true, color = Color3.fromRGB(175, 190, 215) },
+	{ id = "dragon", name = "Dragon", egg = "cosmic", weight = 15, bonus = 0.6, rarity = 4, ears = "point", wings = true, color = Color3.fromRGB(150, 85, 230) },
+	{ id = "unicorn", name = "Unicorn", egg = "cosmic", weight = 5, bonus = 1, rarity = 6, ears = "horn", wings = true, color = Color3.fromRGB(255, 215, 245) },
+}
+
+---------------------------------------------------------------- capsules on the plaza, play-time gifts, likes
+Config.CAPSULE_MAX = 6
+Config.CAPSULE_EVERY = 15
+Config.CAPSULE_COINS = 10
+Config.CAPSULE_SECONDS = 3
+Config.CAPSULE_POTION = 0.05
+Config.FreeGifts = { -- minutes played today
+	{ min = 3, text = "Coins", coins = 50, seconds = 45 },
+	{ min = 10, text = "Tickle Potion", potion = "play" },
+	{ min = 20, text = "Big Coins", coins = 500, seconds = 150 },
+	{ min = 35, text = "Lucky Potion", potion = "luck" },
+	{ min = 60, text = "Jungle Pet", egg = "jungle" },
+}
+Config.LIKE_COINS, Config.LIKE_SECONDS = 25, 10 -- both players get this, once per factory per day
+
 ---------------------------------------------------------------- factory looks (main = nil keeps the plot's own color)
 Config.Themes = {
 	{ id = "classic", name = "Classic", price = 0 },
@@ -231,13 +276,14 @@ Config.Events = {
 Config.Shops = {
 	{ id = "glue", name = "Glue Shop", icon = "glue", color = Color3.fromRGB(95, 185, 255) },
 	{ id = "activator", name = "Activator Shop", icon = "activator", color = Color3.fromRGB(125, 215, 95) },
-	{ id = "mix", name = "Mixing Table", icon = "craft", color = Color3.fromRGB(255, 105, 180) },
 	{ id = "color", name = "Color Shop", icon = "color", color = Color3.fromRGB(255, 195, 70) },
+	{ id = "mix", name = "Mixing Table", icon = "craft", color = Color3.fromRGB(255, 105, 180) },
 	{ id = "orders", name = "Order Desk", icon = "book", color = Color3.fromRGB(150, 115, 245) },
 	{ id = "sell", name = "Sell Stand", icon = "sell", color = Color3.fromRGB(255, 150, 60) },
+	{ id = "pets", name = "Pet Eggs", icon = "pet", color = Color3.fromRGB(90, 210, 200) },
 }
 Config.SHOP_ROW = CFrame.new(0, 0, -36) -- row centre; stands face +Z, toward spawn
-Config.SHOP_SPACING = 16.5
+Config.SHOP_SPACING = 14.6
 Config.PLOT_COUNT = 8
 
 -- how a held toy sits relative to the invisible grip part
@@ -253,11 +299,15 @@ Config.HoldOffset = {
 }
 
 ---------------------------------------------------------------- lookups + self check
-Config.ColorById, Config.AddInById, Config.EventById, Config.QuestById, Config.ThemeById = {}, {}, {}, {}, {}
+Config.ColorById, Config.AddInById, Config.EventById, Config.QuestById, Config.ThemeById, Config.PetById = {}, {}, {}, {}, {}, {}
 for _, c in Config.Colors do Config.ColorById[c.id] = c end
 for _, a in Config.AddIns do Config.AddInById[a.id] = a end
 for _, e in Config.Events do Config.EventById[e.id] = e end
 for _, t in Config.Themes do Config.ThemeById[t.id] = t end
+for _, p in Config.Pets do
+	assert(Config.Eggs[p.egg], "Unknown egg: " .. p.egg)
+	Config.PetById[p.id] = p
+end
 for _, q in Config.Quests do Config.QuestById[q.id] = q end
 
 function Config.ShopCFrame(id)

@@ -205,7 +205,7 @@ function UI.Toy(parent, toy, props)
 	for k, v in props or {} do vp[k] = v end
 	local model = ToyBuilder.Build(toy, true)
 	model.Parent = vp
-	local reach = toy.kind == "spinner" and 4 or toy.kind == "orb" and 3.1 or 2.5
+	local reach = toy.kind == "spinner" and 4 or toy.kind == "orb" and 3.1 or toy.kind == "pet" and 3 or 2.5
 	local cam = new("Camera", { FieldOfView = 30, Parent = vp })
 	local from = toy.kind == "spinner" and Vector3.new(-1, 0.25, -0.35) or Vector3.new(0.35, 0.45, -1)
 	cam.CFrame = CFrame.lookAt(from.Unit * reach * 2.1, Vector3.zero)

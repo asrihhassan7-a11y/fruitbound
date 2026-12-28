@@ -44,6 +44,11 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Potions | Only from orders, never sold. 10 minutes each, stack to an hour, keep running while offline |
 | Trading | 6 toys a side. Any change clears both "Ready"s; 3 second countdown. You can only receive toy types you have unlocked |
 | Friends | +10% factory income per friend in the server, up to 5 |
+| Pets | Coins only, odds on the egg. 3 different pets follow; bonuses add to factory income and tap coins, not luck. 3 alike make a golden one (2x). They survive rebirth and can't be traded |
+| Capsules | One every 15 s, at most 6 on the map. First to touch it gets it |
+| Play gifts | Minutes played per UTC day; unopened gifts are lost at midnight UTC |
+| Likes | Once per factory per day; both players get a few coins |
+| Map size | Kept small on purpose: 176 x 240 studs. Leaderboards sit above the shops |
 | Robux | No pass changes luck, so crafting is never a paid random item. Odds are shown anyway |
 
 ## What stops cheating
@@ -56,4 +61,5 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Save outage | Player is kicked instead of being given a blank save |
 | Pulling a toy out at the last second of a trade | Any change stops the countdown; everything is checked again at the swap |
 | Duplicating by trading | The swap moves both sides or neither, then both players save at once. If Roblox fails one of those two saves and the server also crashes, a copy or a loss is still possible |
+| Faked capsule touches | The server checks the player is really within 14 studs |
 | Edited client odds, prices, coins | The server computes all of them |

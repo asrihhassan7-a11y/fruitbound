@@ -131,7 +131,7 @@ for i, kind in { "slime", "squishy", "spinner", "popit", "cube", "orb", "worm", 
 end
 data.nextId = 200
 local UIlib = live.require(client.UI)
-for _, name in { "mix", "toys", "factory", "themes", "orders", "trade", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do
+for _, name in { "mix", "toys", "factory", "themes", "orders", "pets", "free", "trade", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do
 	UIlib.Open(name)
 	ask:InvokeServer("Get", {})
 	task.wait(0.16)
@@ -194,6 +194,45 @@ check("theme repaints the factory", (ask:InvokeServer("Theme", { id = "ocean" })
 ask:InvokeServer("Theme", { id = "classic" })
 check("classic restores the plot color", plot.Arch.Color == before)
 
+task.wait(1.5) -- let the request limiter refill
+data.coins = 1e7
+ask:InvokeServer("Get", {})
+UIlib.Open("pets")
+task.wait(0.05)
+local hatched = data.stats.hatched
+data.pets, data.petsOn = {}, {}
+click(find(panels.pets, "Hatch"))
+task.wait(0.1)
+check("egg hatched from its button", data.stats.hatched == hatched + 1 and #data.petsOn == 1 and me:GetAttribute("Pets") == data.petsOn[1], ("%d %d %s"):format(data.stats.hatched - hatched, #data.petsOn, tostring(me:GetAttribute("Pets"))))
+data.pets = { kitty = 4, ["chick*"] = 1 }
+ask:InvokeServer("BestPets", {})
+Env.sig(live.game:GetService("RunService"), "RenderStepped"):Fire(1 / 60)
+Env.sig(live.game:GetService("RunService"), "RenderStepped"):Fire(1 / 60)
+local drawn = 0
+for _, m in live.workspace.FidgetBelts:GetChildren() do if m.PrimaryPart and m:FindFirstChild("Tail") then drawn += 1 end end
+check("both pets drawn following", drawn == 2, drawn)
+task.wait(0.05)
+check("golden button shows progress", find(panels.pets, "3/3") ~= nil)
+
+local capsule = live.workspace.Capsules:GetChildren()[1]
+check("capsule waiting on the map", capsule ~= nil)
+local touch = Env.sig(capsule, "Touched")
+local grabbed, body = data.stats.capsules, me.Character.PrimaryPart
+body.CFrame = CFrame.new(0, 500, 0)
+Env.sig(capsule, "Touched"):Fire(body)
+check("faked touch from far away refused", data.stats.capsules == grabbed and capsule.Parent ~= nil)
+body.CFrame = capsule.CFrame
+touch:Fire(body)
+touch:Fire(body)
+check("capsule grabbed once", data.stats.capsules == grabbed + 1 and capsule.Parent == nil, data.stats.capsules - grabbed)
+data.free.secs = 200
+ask:InvokeServer("Get", {})
+UIlib.Open("free")
+task.wait(0.05)
+click(find(panels.free, "Open!"))
+task.wait(0.05)
+check("play gift opened from its button", data.free.got["1"] == true)
+
 local pal = newPlayer(777)
 local inbox = {}
 local route = Env.toClient
@@ -205,6 +244,12 @@ task.wait(0.3)
 local palData = Data.Get(pal)
 for i = 1, 2 do palData.toys[i] = { id = i, kind = "slime", opt = "Glossy", color = "lime", addin = "none", name = "Pal" .. i, rarity = 5, finish = "normal" } end
 palData.nextId = 3
+local palPlot = live.workspace.World.Plots.Plot2
+Env.sig(palPlot, "attr_OwnerId"):Fire() -- the simulator has no attribute signals
+check("like prompt only on others' factories", palPlot.Entry.ProximityPrompt.MaxActivationDistance > 0 and plot.Entry.ProximityPrompt.MaxActivationDistance == 0, ("%s %s"):format(palPlot.Entry.ProximityPrompt.MaxActivationDistance, tostring(palPlot:GetAttribute("OwnerId"))))
+Env.sig(palPlot.Entry.ProximityPrompt, "Triggered"):Fire(me)
+Env.sig(palPlot.Entry.ProximityPrompt, "Triggered"):Fire(me)
+check("like counted once and shown", palData.stats.likes == 1 and palPlot.OwnerSign.SurfaceGui.Owner.Text:find("1", 1, true) ~= nil, palPlot.OwnerSign.SurfaceGui.Owner.Text)
 local function palAsk(...) return ask.OnServerInvoke(pal, ...) end
 task.wait(1)
 check("ask to trade", (ask:InvokeServer("TradeRequest", { id = 777 })) and inbox.TradeAsk ~= nil)
@@ -227,6 +272,7 @@ palAsk("TradeReady", {})
 task.wait(Config.TRADE_COUNTDOWN + 0.2)
 check("trade completes", data.stats.trades == 1 and palData.stats.trades == 1 and Economy.FindToy(data, give) == nil and Economy.FindToy(palData, 1) == nil)
 check("both saved right away", Env.stores[STORE]["player_777"].stats.trades == 1 and Env.stores[STORE]["player_101"].stats.trades == 1)
+data.petsOn = {}
 check("friend bonus", Economy.Boosts(data, nil, os.time(), 1).income == 1.1)
 ask:InvokeServer("TradeRequest", { id = 777 })
 palAsk("TradeRequest", { id = 101 })

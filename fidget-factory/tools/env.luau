@@ -60,6 +60,7 @@ local function signalsOn(class, names)
 end
 signalsOn("Instance", { "ChildAdded", "Destroying", "AncestryChanged" })
 signalsOn("GuiButton", { "Activated" })
+signalsOn("BasePart", { "Touched" })
 signalsOn("Tool", { "Activated", "Deactivated" })
 signalsOn("ProximityPrompt", { "Triggered" })
 signalsOn("Players", { "PlayerAdded", "PlayerRemoving" })
@@ -117,6 +118,10 @@ method("Players", "GetPlayers", function(i)
 	return list
 end)
 method("Players", "GetNameFromUserIdAsync", function(_, id) return "Name" .. id end)
+method("Players", "GetPlayerFromCharacter", function(i, char)
+	for _, c in i:GetChildren() do if c:IsA("Player") and c.Character == char then return c end end
+	return nil
+end)
 method("Players", "GetPlayerByUserId", function(i, id)
 	for _, c in i:GetChildren() do if c:IsA("Player") and c.UserId == id then return c end end
 	return nil

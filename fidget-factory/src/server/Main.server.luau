@@ -72,7 +72,9 @@ local function push(player)
 		rebirths = data.rebirths, index = data.index, quests = data.quests, ach = data.ach, daily = data.daily,
 		settings = data.settings, stats = data.stats, passes = passes, equipped = data.equipped,
 		orders = data.orders, potions = data.potions, boosts = data.boosts, theme = data.theme, friends = sessions[player] and sessions[player].friends or 0,
+		pets = data.pets, petsOn = data.petsOn, free = data.free,
 	})
+	player:SetAttribute("Pets", table.concat(data.petsOn, ",")) -- every client draws everyone's pets from this
 	funnel(player, data)
 	PlotService.Refresh(player, data, passes.double)
 	local stats = player:FindFirstChild("leaderstats")
@@ -267,7 +269,7 @@ function handlers.TradeCancel(player) return TradeService.Cancel(player) end
 function handlers.Redeem(_, data, args, env) return Logic.Redeem(data, args, env, Codes) end
 function handlers.Get() return true end
 
-for _, name in { "Lock", "Load", "LoadBest", "BuyLine", "LevelLine", "ClaimQuest", "ClaimAchievement", "ClaimGift", "Setting", "FillOrder", "SkipOrder", "Drink" } do
+for _, name in { "Lock", "Load", "LoadBest", "BuyLine", "LevelLine", "ClaimQuest", "ClaimAchievement", "ClaimGift", "Setting", "FillOrder", "SkipOrder", "Drink", "Hatch", "EquipPet", "BestPets", "GoldPet", "ClaimFree" } do
 	handlers[name] = function(_, data, args, env) return Logic[name](data, args, env) end
 end
 
@@ -323,7 +325,16 @@ for _, shop in Config.Shops do
 		if DataService.Get(player) then Net:FireClient(player, "Open", shop.id) end
 	end)
 end
-PlotService.Setup(world.Plots, function(player, line) Net:FireClient(player, "Open", "factory", line) end)
+PlotService.Setup(world.Plots, function(player, line) Net:FireClient(player, "Open", "factory", line) end, function(player, owner) -- like
+	local data, theirs = DataService.Get(player), DataService.Get(owner)
+	if not data or not theirs then return end
+	local ok, why = Logic.Like(data, theirs, owner.UserId, envFor(player))
+	if not ok then return Net:FireClient(player, "Shout", why, Color3.fromRGB(230, 90, 100)) end
+	Net:FireClient(player, "Shout", ("You liked %s's factory! ❤️"):format(owner.DisplayName), Color3.fromRGB(255, 105, 150))
+	Net:FireClient(owner, "Shout", ("%s liked your factory! ❤️"):format(player.DisplayName), Color3.fromRGB(255, 105, 150))
+	push(player)
+	push(owner)
+end)
 
 TradeService.Setup({
 	get = DataService.Get,
@@ -421,6 +432,7 @@ local function onPlayer(player)
 	Logic.RollQuests(data, env)
 	local offline, away = Logic.Offline(data, env)
 	Logic.RefreshOrders(data, env)
+	Logic.PlayTime(data, 0, env)
 	PlotService.Assign(player, data, session.passes.double)
 	PlotService.Theme(player, data.theme)
 	push(player)
@@ -459,7 +471,8 @@ task.spawn(function() -- factory income
 					player.leaderstats.Coins.Value = Economy.Format(data.coins)
 				end
 				local quests, orders = Logic.RollQuests(data, env), Logic.RefreshOrders(data, env)
-				if quests or orders then push(player) end
+				local free = Logic.PlayTime(data, dt, env)
+				if quests or orders or free then push(player) end
 			end
 		end
 	end
@@ -474,6 +487,58 @@ task.spawn(function() -- server-wide events
 		task.wait(Config.EVENT_LENGTH)
 		event = nil
 		Shared:SetAttribute("Event", nil)
+	end
+end)
+
+-- capsules: first player to touch one gets it
+local capsules = Instance.new("Folder")
+capsules.Name = "Capsules"
+capsules.Parent = workspace
+
+local function spawnCapsule()
+	local plaza = rng:NextNumber() < 0.4
+	local x, z = rng:NextNumber(-9, 9), plaza and rng:NextNumber(-18, 18) or rng:NextNumber(48, 156)
+	local c = Instance.new("Part")
+	c.Name = "Capsule"
+	c.Shape = Enum.PartType.Ball
+	c.Size = Vector3.one * 2.4
+	c.CFrame = CFrame.new(x, 2, z)
+	c.Color = Config.Colors[rng:NextInteger(1, 8)].color
+	c.Material = Enum.Material.Neon
+	c.Anchored = true
+	c.CanCollide = false
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(2.4, 2.4)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
+	gui.MaxDistance = 90
+	gui.LightInfluence = 0
+	local icon = Instance.new("TextLabel")
+	icon.Size = UDim2.fromScale(1, 1)
+	icon.BackgroundTransparency = 1
+	icon.TextScaled = true
+	icon.Text = Config.Emoji.gift
+	icon.Parent = gui
+	gui.Parent = c
+	local taken = false
+	c.Touched:Connect(function(hit)
+		local player = not taken and hit.Parent and Players:GetPlayerFromCharacter(hit.Parent)
+		local data = player and DataService.Get(player)
+		local root = data and player.Character:FindFirstChild("HumanoidRootPart")
+		-- a client can fake a touch, so the server checks where the player really is
+		if not root or (root.CFrame.Position - c.CFrame.Position).Magnitude > 14 then return end
+		taken = true
+		c:Destroy()
+		local _, res = Logic.Capsule(data, envFor(player))
+		push(player)
+		Net:FireClient(player, "Capsule", res)
+	end)
+	c.Parent = capsules
+end
+
+task.spawn(function()
+	while true do
+		if #Players:GetPlayers() > 0 and #capsules:GetChildren() < Config.CAPSULE_MAX then spawnCapsule() end
+		task.wait(Config.CAPSULE_EVERY)
 	end
 end)
 

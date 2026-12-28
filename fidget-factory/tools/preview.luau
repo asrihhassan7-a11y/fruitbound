@@ -94,6 +94,12 @@ data.coins = 7.35e6
 data.stats.made, data.stats.plays, data.stats.sold, data.stats.earned, data.stats.rares, data.stats.levels = 31, 420, 12, 2.2e7, 6, 9
 data.rebirths = 1
 data.orders = { { who = "Mochi", kind = "cube", rarity = 2 }, { who = "Pip", kind = "squishy", color = "bubblegum", rarity = 3 }, { ready = os.time() + 40 } }
+data.pets = { kitty = 5, puppy = 2, ["bunny*"] = 1, tiger = 1, parrot = 1 }
+data.petsOn = { "parrot", "tiger", "bunny*" }
+data.free.secs = 700
+data.free.got = { ["1"] = true }
+data.stats.hatched = 9
+data.stats.likes = 12
 data.potions = { luck = 2, income = 0, play = 1 }
 data.boosts.income = os.time() + 431
 data.owned = { themes = { candy = true, ocean = true }, kinds = { popit = true, cube = true, worm = true }, addins = { glitter = true, led = true, foam = true } }
@@ -112,7 +118,7 @@ UI.Open(nil)
 shared:SetAttribute("Event", "rush"); shared:SetAttribute("EventEnds", os.time() + 71)
 task.wait(0.1)
 shot("hud")
-for _, n in { "mix", "toys", "factory", "themes", "orders", "trade", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do UI.Open(n); shot(n) end
+for _, n in { "mix", "toys", "factory", "themes", "orders", "pets", "free", "trade", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do UI.Open(n); shot(n) end
 ask:InvokeServer("Theme", { id = "ocean" })
 UI.Open("toys", "sell"); shot("sell")
 UI.Open("shop", "color"); shot("shop")
@@ -123,6 +129,8 @@ UI.Open(nil)
 UI.Question("Waffles wants to trade!", "Trade", 20, function() end)
 shot("ask")
 UI.Top.Question:Destroy()
+live.require(client.Panels).RevealPets({ "kitty", "unicorn*", "bunny" })
+shot("petreveal")
 live.require(client.Panels).Reveal({ toy = data.toys[4], found = 6000 })
 shot("reveal")
 Env.sig(live.game:GetService("RunService"), "RenderStepped"):Fire(1 / 60)

@@ -91,7 +91,7 @@ local function toy(kind, opt, color, addin) return { kind = kind, opt = opt, col
 function World.PlotCFrame(i)
 	local left = i <= Config.PLOT_COUNT / 2
 	local row = (i - 1) % (Config.PLOT_COUNT / 2)
-	return CFrame.new(left and -62 or 62, 0, 6 + row * 46) * CFrame.Angles(0, math.rad(left and -90 or 90), 0)
+	return CFrame.new(left and -46 or 46, 0, 8 + row * 44) * CFrame.Angles(0, math.rad(left and -90 or 90), 0)
 end
 
 ---------------------------------------------------------------- stands
@@ -145,6 +145,9 @@ local function buildShop(folder, shop)
 			deco(m, "Bow", Vector3.one * 0.55, at * CFrame.new(0, 0.85, 0), WHITE, { Shape = BALL })
 		end
 		for y = 0, 1 do for i = 1, 5 do deco(m, "Box", Vector3.new(1.4, 1.2, 1.2), cf * CFrame.new(-6 + i * 2, 5.15 + y * 2.3, 3.6), Color3.fromRGB(205, 160, 115)) end end
+	elseif shop.id == "pets" then
+		for i, id in Config.EggOrder do prop(m, ToyBuilder.EggToy(id), cf * CFrame.new(-5.6 + i * 2.8, 4.95, -1.6)) end
+		for i, id in { "kitty", "panda", "unicorn" } do prop(m, ToyBuilder.PetToy(id), cf * CFrame.new(-6.4 + i * 3.2, 5.75, 3.4)) end
 	else
 		for i = 1, 5 do
 			for h = 1, (i * 2) % 4 + 1 do
@@ -243,7 +246,14 @@ local function buildPlot(folder, i)
 	gui.LightInfluence = 0
 	gui.Parent = sign
 	text(gui, "Owner", "Empty Factory", UDim2.fromScale(0.96, 0.86), UDim2.fromScale(0.02, 0.07))
-	deco(m, "Entry", Vector3.new(12, 0.08, 4), cf * CFrame.new(0, 0.62, -18), color)
+	local entry = deco(m, "Entry", Vector3.new(12, 0.08, 4), cf * CFrame.new(0, 0.62, -18), color)
+	local like = Instance.new("ProximityPrompt")
+	like.ActionText = "Like"
+	like.ObjectText = "This factory"
+	like.MaxActivationDistance = 0 -- each client opens it for other players' factories
+	like.RequiresLineOfSight = false
+	like.HoldDuration = 0.3
+	like.Parent = entry
 	local lines = group(m, "Folder", "Lines")
 	for l = 1, Config.LINE_COUNT do buildLine(lines, cf, l, color) end
 	m.PrimaryPart = floor
@@ -266,9 +276,10 @@ local function lamp(parent, x, z)
 	light.Parent = bulb
 end
 
+local LIFT = 10.5 -- boards stand behind the shops and look over the roofs, so they use no floor
 local function board(parent, name, title, x, z, yaw)
-	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
-	for _, s in { -5.6, 5.6 } do part(parent, "BoardPost", Vector3.new(0.9, 13, 0.9), cf * CFrame.new(s, 6.5, 0), WHITE) end
+	local cf = CFrame.new(x, LIFT, z) * CFrame.Angles(0, math.rad(yaw), 0)
+	for _, s in { -5.6, 5.6 } do part(parent, "BoardPost", Vector3.new(0.9, 13 + LIFT, 0.9), cf * CFrame.new(s, 6.5 - LIFT / 2, 0), WHITE) end
 	part(parent, "BoardFrame", Vector3.new(12.4, 11.4, 0.7), cf * CFrame.new(0, 7.4, 0.1), Color3.fromRGB(255, 195, 70))
 	local face = part(parent, name, Vector3.new(11.4, 10.4, 0.7), cf * CFrame.new(0, 7.4, -0.1), INK)
 	local gui = Instance.new("SurfaceGui")
@@ -287,18 +298,18 @@ end
 function World.Build()
 	local world = group(nil, "Folder", "World")
 	local scenery = group(world, "Folder", "Scenery")
-	part(scenery, "Grass", Vector3.new(300, 4, 320), CFrame.new(0, -2, 70), Color3.fromRGB(120, 210, 105), { Material = Enum.Material.Grass })
-	part(scenery, "Street", Vector3.new(26, 0.2, 190), CFrame.new(0, 0.05, 75), Color3.fromRGB(255, 226, 190))
-	for _, x in { -13.4, 13.4 } do part(scenery, "Curb", Vector3.new(0.8, 0.5, 143), CFrame.new(x, 0.15, 98.5), WHITE) end
-	part(scenery, "Plaza", Vector3.new(0.4, 58, 58), CFrame.new(0, 0.1, 0) * UP, Color3.fromRGB(255, 236, 210), { Shape = CYL })
-	part(scenery, "PlazaRing", Vector3.new(0.44, 40, 40), CFrame.new(0, 0.12, 0) * UP, Color3.fromRGB(255, 190, 215), { Shape = CYL })
-	part(scenery, "PlazaMid", Vector3.new(0.48, 34, 34), CFrame.new(0, 0.14, 0) * UP, Color3.fromRGB(255, 240, 222), { Shape = CYL })
-	part(scenery, "ShopPath", Vector3.new(96, 0.24, 14), CFrame.new(0, 0.06, -29), Color3.fromRGB(255, 226, 190))
+	part(scenery, "Grass", Vector3.new(176, 4, 240), CFrame.new(0, -2, 58), Color3.fromRGB(120, 210, 105), { Material = Enum.Material.Grass })
+	part(scenery, "Street", Vector3.new(26, 0.2, 162), CFrame.new(0, 0.05, 81), Color3.fromRGB(255, 226, 190))
+	for _, x in { -13.4, 13.4 } do part(scenery, "Curb", Vector3.new(0.8, 0.5, 138), CFrame.new(x, 0.15, 93), WHITE) end
+	part(scenery, "Plaza", Vector3.new(0.4, 46, 46), CFrame.new(0, 0.1, 0) * UP, Color3.fromRGB(255, 236, 210), { Shape = CYL })
+	part(scenery, "PlazaRing", Vector3.new(0.44, 34, 34), CFrame.new(0, 0.12, 0) * UP, Color3.fromRGB(255, 190, 215), { Shape = CYL })
+	part(scenery, "PlazaMid", Vector3.new(0.48, 28, 28), CFrame.new(0, 0.14, 0) * UP, Color3.fromRGB(255, 240, 222), { Shape = CYL })
+	part(scenery, "ShopPath", Vector3.new(102, 0.24, 14), CFrame.new(0, 0.06, -29), Color3.fromRGB(255, 226, 190))
 	for i = 1, Config.PLOT_COUNT do -- path from the street to each factory
-		part(scenery, "Path", Vector3.new(29, 0.2, 10), CFrame.new(i <= Config.PLOT_COUNT / 2 and -27 or 27, 0.04, World.PlotCFrame(i).Position.Z), Color3.fromRGB(255, 226, 190))
+		part(scenery, "Path", Vector3.new(14, 0.2, 10), CFrame.new(i <= Config.PLOT_COUNT / 2 and -19 or 19, 0.04, World.PlotCFrame(i).Position.Z), Color3.fromRGB(255, 226, 190))
 	end
 
-	for i, w in { { 0, -90, 300, 2 }, { 0, 230, 300, 2 }, { -150, 70, 2, 320 }, { 150, 70, 2, 320 } } do -- keeps players on the map
+	for i, w in { { 0, -61, 176, 2 }, { 0, 177, 176, 2 }, { -87, 58, 2, 240 }, { 87, 58, 2, 240 } } do -- keeps players on the map
 		part(scenery, "Edge" .. i, Vector3.new(w[3], 120, w[4]), CFrame.new(w[1], 60, w[2]), WHITE, { Transparency = 1, CanQuery = false })
 	end
 
@@ -330,28 +341,28 @@ function World.Build()
 	giant.PrimaryPart = root
 
 	local boards = group(world, "Folder", "Boards")
-	board(boards, "Earned", "🏆 Top Earners", -24, 26, -43)
-	board(boards, "Rebirths", "🔄 This Server", 24, 26, 43)
+	board(boards, "Earned", "🏆 Top Earners", -16, -45, 180)
+	board(boards, "Rebirths", "🔄 This Server", 16, -45, 180)
 
 	local rng = Random.new(7)
 	local greens = { Color3.fromRGB(90, 190, 95), Color3.fromRGB(255, 165, 200), Color3.fromRGB(130, 215, 120), Color3.fromRGB(120, 205, 190) }
 	for i = 0, 9 do
-		local z = -48 + i * 25
-		tree(scenery, -98 - rng:NextNumber(0, 22), z + rng:NextNumber(-6, 6), rng:NextNumber(1, 1.7), greens[i % 4 + 1])
-		tree(scenery, 98 + rng:NextNumber(0, 22), z + rng:NextNumber(-6, 6), rng:NextNumber(1, 1.7), greens[(i + 1) % 4 + 1])
+		local z = -46 + i * 24
+		tree(scenery, -75 - rng:NextNumber(0, 6), z + rng:NextNumber(-6, 6), rng:NextNumber(0.9, 1.3), greens[i % 4 + 1])
+		tree(scenery, 75 + rng:NextNumber(0, 6), z + rng:NextNumber(-6, 6), rng:NextNumber(0.9, 1.3), greens[(i + 1) % 4 + 1])
 	end
 	for i = 0, 8 do
-		tree(scenery, -88 + i * 22, -62 - rng:NextNumber(0, 16), rng:NextNumber(1.1, 1.8), greens[(i + 2) % 4 + 1])
-		tree(scenery, -88 + i * 22, 196 + rng:NextNumber(0, 16), rng:NextNumber(1.1, 1.8), greens[(i + 3) % 4 + 1])
+		tree(scenery, -72 + i * 18, -53 - rng:NextNumber(0, 3), rng:NextNumber(1.1, 1.8), greens[(i + 2) % 4 + 1])
+		tree(scenery, -72 + i * 18, 169 + rng:NextNumber(0, 3), rng:NextNumber(1.1, 1.8), greens[(i + 3) % 4 + 1])
 	end
-	for i = 0, 3 do for _, x in { -16, 16 } do lamp(scenery, x, 52 + i * 34) end end
+	for i = 0, 3 do for _, x in { -16, 16 } do lamp(scenery, x, 30 + i * 44) end end
 	for i = 1, 40 do -- flowers
-		local x, z = rng:NextNumber(-140, 140), rng:NextNumber(178, 220)
-		if i % 2 == 0 then z = rng:NextNumber(-85, -48) end
+		local x, z = rng:NextNumber(-80, 80), rng:NextNumber(163, 174)
+		if i % 2 == 0 then z = rng:NextNumber(-58, -46) end
 		deco(scenery, "Flower", Vector3.new(0.9, 0.9, 0.9), CFrame.new(x, 0.5, z), PLOT_COLORS[i % 8 + 1], { Shape = BALL })
 	end
 	for i = 1, 10 do -- clouds
-		local cf = CFrame.new(rng:NextNumber(-170, 170), rng:NextNumber(75, 105), rng:NextNumber(-120, 230))
+		local cf = CFrame.new(rng:NextNumber(-120, 120), rng:NextNumber(75, 105), rng:NextNumber(-90, 200))
 		for k = -1, 1 do
 			deco(scenery, "Cloud", Vector3.new(16, 9, 11) * (k == 0 and 1.3 or 0.9), cf * CFrame.new(k * 10, k == 0 and 2 or 0, 0), WHITE, { CastShadow = false })
 			local puff = Instance.new("SpecialMesh")

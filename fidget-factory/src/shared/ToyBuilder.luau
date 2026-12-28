@@ -281,6 +281,60 @@ function builders.slinky(model, toy, color)
 	return root
 end
 
+-- pets and eggs go through the same path as toys: { kind = "pet", opt = pet id }
+function ToyBuilder.PetToy(id, gold) return { kind = "pet", opt = id, color = "pet", addin = "none", rarity = 1, finish = gold and "golden" or "normal" } end
+function ToyBuilder.EggToy(id) return { kind = "egg", opt = id, color = "egg", addin = "none", rarity = 1, finish = "normal" } end
+
+function builders.egg(model, toy)
+	local egg = Config.Eggs[toy.opt]
+	local root = newPart(model, { Name = "Root", Size = Vector3.new(1.7, 2.1, 1.7), Color = egg.color, CFrame = CFrame.new() })
+	mesh(root, Enum.MeshType.Sphere)
+	for i = 1, 9 do
+		local a, y = i * 2.4, -0.7 + i * 0.16
+		local r = 0.85 * math.sqrt(1 - (y / 1.05) ^ 2) - 0.06
+		bit(root, { Name = "Spot", Shape = BALL, Size = Vector3.one * (0.3 + i % 3 * 0.08), Color = egg.spots, CFrame = CFrame.new(math.cos(a) * r, y, math.sin(a) * r) })
+	end
+	return root
+end
+
+function builders.pet(model, toy, color)
+	local pet = Config.PetById[toy.opt]
+	if toy.finish ~= "golden" then color = pet.color end
+	local accent = pet.dark and DARK or color:Lerp(BLACK, 0.22)
+	local root = newPart(model, { Name = "Root", Size = Vector3.new(1.5, 1.35, 1.35), Color = color, CFrame = CFrame.new() })
+	mesh(root, pet.box and Enum.MeshType.Brick or Enum.MeshType.Sphere)
+	face(root, pet.box and -0.7 or -0.6, 1)
+	bit(root, { Name = "Belly", Shape = BALL, Size = Vector3.one * 0.95, Color = color, CFrame = CFrame.new(0, -0.55, 0.45) })
+	for _, x in { -0.38, 0.38 } do
+		for _, z in { -0.1, 0.75 } do bit(root, { Name = "Foot", Shape = BALL, Size = Vector3.one * 0.4, Color = accent, CFrame = CFrame.new(x, -0.95, z) }) end
+		local side = x > 0 and 1 or -1
+		if pet.ears == "point" then bit(root, { Name = "Ear", Size = Vector3.new(0.42, 0.42, 0.22), Color = accent, CFrame = CFrame.new(x * 1.2, 0.6, 0) * CFrame.Angles(0, 0, math.rad(45)) })
+		elseif pet.ears == "round" then bit(root, { Name = "Ear", Shape = BALL, Size = Vector3.one * 0.5, Color = accent, CFrame = CFrame.new(x * 1.25, 0.6, 0) })
+		elseif pet.ears == "long" then bit(root, { Name = "Ear", Size = Vector3.new(0.28, 1, 0.18), Color = color, CFrame = CFrame.new(x * 0.75, 1, 0) * CFrame.Angles(0, 0, -side * 0.15) })
+		elseif pet.ears == "flop" then bit(root, { Name = "Ear", Size = Vector3.new(0.22, 0.75, 0.42), Color = accent, CFrame = CFrame.new(side * 0.8, 0.2, 0) * CFrame.Angles(0, 0, side * 0.25) })
+		elseif pet.ears == "bulb" then
+			bit(root, { Name = "Stalk", Size = Vector3.new(0.08, 0.5, 0.08), Color = DARK, CFrame = CFrame.new(x * 0.8, 0.85, 0) })
+			bit(root, { Name = "Bulb", Shape = BALL, Size = Vector3.one * 0.26, Color = Color3.fromRGB(255, 230, 90), Material = Enum.Material.Neon, CFrame = CFrame.new(x * 0.8, 1.15, 0) })
+		end
+		if pet.wings then
+			for i = 0, 2 do bit(root, { Name = "Wing", Size = Vector3.new(0.75 - i * 0.15, 0.2, 0.32), Color = i % 2 == 0 and accent or color:Lerp(WHITE, 0.4), CFrame = CFrame.new(side * 1, 0.3 - i * 0.2, 0.4) * CFrame.Angles(0, 0, side * 0.5) }) end
+		end
+		if pet.dark then bit(root, { Name = "Patch", Shape = BALL, Size = Vector3.one * 0.42, Color = DARK, CFrame = CFrame.new(side * 0.36, 0.14, -0.46) }) end
+	end
+	if pet.ears == "tuft" then
+		for i = -1, 1 do bit(root, { Name = "Tuft", Size = Vector3.new(0.14, 0.5, 0.14), Color = accent, CFrame = CFrame.new(i * 0.16, 0.8, 0) * CFrame.Angles(0, 0, -i * 0.45) }) end
+		bit(root, { Name = "Beak", Size = Vector3.new(0.3, 0.2, 0.3), Color = Color3.fromRGB(255, 150, 50), CFrame = CFrame.new(0, -0.02, -0.75) * CFrame.Angles(0, math.rad(45), 0) })
+	elseif pet.ears == "horn" then
+		bit(root, { Name = "Horn", Size = Vector3.new(0.9, 0.2, 0.2), Shape = CYL, Color = Color3.fromRGB(255, 210, 80), Material = Enum.Material.Neon, CFrame = CFrame.new(0, 1, -0.3) * CFrame.Angles(0, 0, math.rad(90)) })
+		for i = 1, 5 do bit(root, { Name = "Mane", Shape = BALL, Size = Vector3.one * 0.42, Color = RAINBOW[i], CFrame = CFrame.new(0, 0.75 - i * 0.2, 0.25 + i * 0.13) }) end
+	end
+	if pet.stripes then
+		for i = 0, 2 do bit(root, { Name = "Stripe", Size = Vector3.new(0.8 - i * 0.12, 0.1, 0.12), Color = DARK, CFrame = CFrame.new(0, 0.66 - i * 0.06, -0.05 + i * 0.22) }) end
+	end
+	bit(root, { Name = "Tail", Shape = BALL, Size = Vector3.one * 0.38, Color = accent, CFrame = CFrame.new(0, -0.3, 1) })
+	return root
+end
+
 function ToyBuilder.Build(toy, plain)
 	local model = Instance.new("Model")
 	model.Name = "Toy"

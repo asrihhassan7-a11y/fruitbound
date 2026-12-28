@@ -244,6 +244,62 @@ local function stepBelts(now)
 	end
 end
 
+---------------------------------------------------------------- pets
+-- Drawn only on each client, from the "Pets" attribute the server sets on every player.
+local pets = {} -- [player] = { key, models, at }
+local SPOTS = { Vector3.new(-3, 0, 3.4), Vector3.new(3, 0, 3.4), Vector3.new(0, 0, 5.2) }
+
+local function clearPets(entry)
+	for _, m in entry.models do m:Destroy() end
+	entry.models, entry.key = {}, ""
+end
+
+local function stepPets(now, dt)
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	for p, entry in pets do
+		if not p.Parent then
+			clearPets(entry)
+			pets[p] = nil
+		end
+	end
+	for _, p in Players:GetPlayers() do
+		local entry = pets[p]
+		if not entry then
+			entry = { key = "", models = {}, at = {} }
+			pets[p] = entry
+		end
+		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		local range = p == player and 400 or Store.data.settings.effects and 80 or 0
+		local key = root and (root.CFrame.Position - cam.CFrame.Position).Magnitude < range and p:GetAttribute("Pets") or ""
+		if key ~= entry.key then
+			clearPets(entry)
+			entry.key = key
+			for id in key:gmatch("[^,]+") do
+				local gold = id:sub(-1) == "*"
+				local m = ToyBuilder.Build(ToyBuilder.PetToy(gold and id:sub(1, -2) or id, gold), true)
+				for _, d in m:GetDescendants() do
+					if d:IsA("Weld") then d:Destroy() end
+				end
+				m.Parent = belts
+				table.insert(entry.models, m)
+			end
+			entry.at = {}
+		end
+		for i, m in entry.models do
+			local flat = CFrame.new(root.CFrame.Position) * CFrame.Angles(0, select(2, root.CFrame:ToOrientation()), 0)
+			local goal = flat * CFrame.new(SPOTS[i] or SPOTS[1])
+			local at = entry.at[i]
+			-- far behind (teleport, respawn): jump there instead of flying across the map
+			if not at or (at.Position - goal.Position).Magnitude > 40 then at = goal end
+			local moving = math.min((at.Position - goal.Position).Magnitude, 2) / 2
+			at = at:Lerp(goal, 1 - math.exp(-7 * dt))
+			entry.at[i] = at
+			m:PivotTo(at * CFrame.new(0, -1.75 + math.abs(math.sin(now * (3 + moving * 8) + i)) * (0.2 + moving * 0.7), 0))
+		end
+	end
+end
+
 ---------------------------------------------------------------- start
 function ToyPlay.Start()
 	if player.Character then hookCharacter(player.Character) end
@@ -251,6 +307,15 @@ function ToyPlay.Start()
 
 	local world = workspace:WaitForChild("World")
 	local function plotAdded(plot)
+		task.spawn(function() -- "Like" shows on other players' factories, never on yours or an empty one
+			local prompt = plot:WaitForChild("Entry"):WaitForChild("ProximityPrompt")
+			local function show()
+				local id = plot:GetAttribute("OwnerId")
+				prompt.MaxActivationDistance = id and id ~= player.UserId and 9 or 0
+			end
+			plot:GetAttributeChangedSignal("OwnerId"):Connect(show)
+			show()
+		end)
 		local folder = plot:WaitForChild("Lines", 30)
 		if not folder then return end
 		for _, l in folder:GetChildren() do watchLine(l, plot) end
@@ -261,6 +326,7 @@ function ToyPlay.Start()
 	plots.ChildAdded:Connect(plotAdded)
 
 	local scenery = world:WaitForChild("Scenery")
+	local capsules = workspace:WaitForChild("Capsules")
 	RunService.RenderStepped:Connect(function(dt)
 		for tool, s in spinners do
 			if not tool.Parent then
@@ -272,6 +338,8 @@ function ToyPlay.Start()
 			end
 		end
 		stepBelts(os.clock())
+		stepPets(os.clock(), dt)
+		for _, c in capsules:GetChildren() do c.CFrame = CFrame.new(c.CFrame.Position.X, 2.2 + math.sin(os.clock() * 2.5 + c.CFrame.Position.Z) * 0.4, c.CFrame.Position.Z) end
 		local giant = scenery:FindFirstChild("GiantSpinner")
 		if giant and giant.PrimaryPart then giant:PivotTo(giant:GetPivot() * CFrame.Angles(dt * 0.9, 0, 0)) end
 	end)

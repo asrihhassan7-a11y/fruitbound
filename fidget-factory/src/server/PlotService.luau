@@ -41,10 +41,13 @@ local function setLine(model, i, data, double)
 	model:SetAttribute("Kind", toy and toy.kind)
 end
 
-function PlotService.Setup(folder, onManage)
+function PlotService.Setup(folder, onManage, onLike)
 	for i = 1, Config.PLOT_COUNT do
 		local plot = { model = folder["Plot" .. i], base = {} }
 		plots[i] = plot
+		plot.model.Entry.ProximityPrompt.Triggered:Connect(function(player)
+			if plot.owner and plot.owner ~= player then onLike(player, plot.owner) end
+		end)
 		for l = 1, Config.LINE_COUNT do
 			local line = plot.model.Lines["Line" .. l]
 			line.Bin.ProximityPrompt.Triggered:Connect(function(player)
@@ -58,6 +61,7 @@ end
 function PlotService.Refresh(player, data, double)
 	local plot = byPlayer[player]
 	if not plot then return end
+	plot.model.OwnerSign.SurfaceGui.Owner.Text = player.DisplayName .. "'s Fidget Factory" .. (data.stats.likes > 0 and "  ❤️ " .. Economy.Format(data.stats.likes) or "")
 	for l = 1, Config.LINE_COUNT do setLine(plot.model.Lines["Line" .. l], l, data, double) end
 end
 
@@ -88,7 +92,6 @@ function PlotService.Assign(player, data, double)
 			plot.owner = player
 			byPlayer[player] = plot
 			plot.model:SetAttribute("OwnerId", player.UserId)
-			plot.model.OwnerSign.SurfaceGui.Owner.Text = player.DisplayName .. "'s Fidget Factory"
 			PlotService.Refresh(player, data, double)
 			return plot
 		end
