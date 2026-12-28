@@ -37,6 +37,7 @@ local function setLine(model, i, data, double)
 	model:SetAttribute("Color", toy and toy.color)
 	model:SetAttribute("AddIn", toy and toy.addin)
 	model:SetAttribute("Finish", toy and toy.finish)
+	model:SetAttribute("Size", toy and toy.size)
 	model:SetAttribute("Rarity", toy and toy.rarity)
 	model:SetAttribute("Kind", toy and toy.kind)
 end

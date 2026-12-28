@@ -326,7 +326,7 @@ function World.Build()
 	spawn.Parent = world
 
 	-- landmark: a giant spinner over a fountain; clients spin the model named GiantSpinner
-	part(scenery, "Basin", Vector3.new(2, 18, 18), CFrame.new(0, 1, 34) * UP, WHITE, { Shape = CYL })
+	local basin = part(scenery, "Basin", Vector3.new(2, 18, 18), CFrame.new(0, 1, 34) * UP, WHITE, { Shape = CYL })
 	part(scenery, "Water", Vector3.new(2.1, 16, 16), CFrame.new(0, 1.05, 34) * UP, Color3.fromRGB(110, 205, 255), { Shape = CYL, Reflectance = 0.15 })
 	part(scenery, "Column", Vector3.new(12, 2.4, 2.4), CFrame.new(0, 6, 34) * UP, WHITE, { Shape = CYL })
 	local giant = group(scenery, "Model", "GiantSpinner")
@@ -339,6 +339,12 @@ function World.Build()
 		deco(giant, "Bearing", Vector3.new(1.8, 2.4, 2.4), d * CFrame.new(0, 0, 7), WHITE, { Shape = CYL })
 	end
 	giant.PrimaryPart = root
+	local push = Instance.new("ProximityPrompt")
+	push.ActionText = "Spin!"
+	push.ObjectText = "Fills the Party Meter"
+	push.MaxActivationDistance = 15 -- the basin itself is 9 wide
+	push.RequiresLineOfSight = false
+	push.Parent = basin
 
 	-- giant Pop It trampoline at the end of the street; clients do the bouncing (see ToyPlay)
 	local tramp = group(scenery, "Model", "Trampoline")

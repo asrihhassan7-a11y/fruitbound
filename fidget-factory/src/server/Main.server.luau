@@ -139,12 +139,15 @@ local function makeTool(toy)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then d.Anchored = false end
 	end
+	local scale = ToyBuilder.Grow(model, toy)
 	local w = Instance.new("Weld")
 	w.Name = "ToyWeld"
 	w.Part0 = handle
 	w.Part1 = model.PrimaryPart
 	-- the round Pop It root is turned on its side, so keep the root's own rotation
-	w.C0 = Config.HoldOffset[toy.kind] * model.PrimaryPart.CFrame
+	local hold = Config.HoldOffset[toy.kind]
+	w.C0 = hold.Rotation + hold.Position * scale
+	w.C0 *= model.PrimaryPart.CFrame
 	w.Parent = handle
 	model.Parent = tool
 	return tool
@@ -189,7 +192,7 @@ function handlers.Make(player, data, args, env)
 	award(player, "firstToy")
 	if res.toy.rarity >= 5 then award(player, ({ [5] = "legendary", [6] = "mythic", [7] = "secret" })[res.toy.rarity]) end
 	equip(player, data, res.toy)
-	if res.toy.rarity >= 5 or res.toy.finish == "galaxy" then
+	if res.toy.rarity >= 5 or res.toy.finish == "galaxy" or res.toy.size == "giant" then
 		Net:FireAllClients("Shout", ("%s made a %s %s!"):format(player.DisplayName, Economy.FullName(res.toy), Config.Kinds[res.toy.kind].name), Config.Rarities[res.toy.rarity].color)
 	end
 	return true, res
@@ -328,6 +331,14 @@ for _, shop in Config.Shops do
 		if DataService.Get(player) then Net:FireClient(player, "Open", shop.id) end
 	end)
 end
+-- the giant spinner: everyone pushes it together, and every push helps the Party Meter
+world.Scenery.Basin.ProximityPrompt.Triggered:Connect(function(player)
+	local session = sessions[player]
+	if not session or not DataService.Get(player) or os.clock() - session.lastSpin < Config.SPIN_COOLDOWN then return end
+	session.lastSpin = os.clock()
+	party += Config.PARTY_SPIN
+	Net:FireAllClients("Spin", player)
+end)
 PlotService.Setup(world.Plots, function(player, line) Net:FireClient(player, "Open", "factory", line) end, function(player, owner) -- like
 	local data, theirs = DataService.Get(player), DataService.Get(owner)
 	if not data or not theirs then return end
@@ -409,7 +420,7 @@ end
 
 local function onPlayer(player)
 	if sessions[player] then return end
-	local session = { tokens = 12, tokenTime = os.clock(), lastPlay = 0, combo = 0, lastMake = 0, passes = {}, friends = 0, known = {}, step = 0 }
+	local session = { tokens = 12, tokenTime = os.clock(), lastPlay = 0, lastSpin = 0, combo = 0, lastMake = 0, passes = {}, friends = 0, known = {}, step = 0 }
 	sessions[player] = session
 	local data, reason = DataService.Load(player)
 	if not data then

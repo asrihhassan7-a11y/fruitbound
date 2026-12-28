@@ -80,6 +80,10 @@ do -- fusing
 	check("fuse protects locked and working toys", not Logic.Fuse(d, { id = 1 }) and #d.toys == 4)
 	d.toys[2].locked = nil
 	check("fuse uses two toys", (Logic.Fuse(d, { id = 1 })) and #d.toys == 2 and Economy.FindToy(d, 1).rarity == 2 and Economy.FindToy(d, 3) ~= nil)
+	d.toys, d.lines[1].toy = {}, 0
+	for i = 1, 3 do d.toys[i] = { id = i, kind = "slime", opt = "Glossy", color = "lime", addin = "none", name = "t", rarity = 1, finish = "normal", size = i == 3 and "giant" or nil } end
+	check("fuse and orders never eat a giant", not Logic.Fuse(d, { id = 1 }) and Economy.OrderMatch({ toys = { d.toys[3] }, lines = {} }, { kind = "slime", rarity = 1 }) == nil)
+	check("a giant itself can be fused up", (Logic.Fuse(d, { id = 3 })) and d.toys[1].size == "giant" and d.toys[1].rarity == 2)
 end
 
 do -- factory, rebirth, offline, gifts, quests, codes
@@ -142,7 +146,9 @@ do -- orders, potions, themes, rebirth-gated toys
 		for k, v in extra or {} do t[k] = v end
 		return t
 	end
-	d.toys = { match(1, { finish = "golden" }), match(2), match(3, { locked = true }) }
+	d.toys = { match(1, { finish = "golden" }) }
+	check("order never takes a golden toy", Economy.OrderMatch(d, o) == nil)
+	d.toys = { match(1, { rarity = o.rarity + 1 }), match(2), match(3, { locked = true }) }
 	d.lines[1].toy = 2
 	check("order takes a free toy, not locked or working", Economy.OrderMatch(d, o).id == 1)
 	d.lines[1].toy = 0
@@ -291,6 +297,29 @@ do
 	end
 	check("all toy combinations build", n > 200)
 	print(("toys: %d combinations, largest has %d instances"):format(n, most))
+end
+
+do -- sizes
+	local Toy = g.require(shared.ToyBuilder)
+	check("size rolls", Economy.RollSize(0.001) == "giant" and Economy.RollSize(0.01) == "big" and Economy.RollSize(0.5) == nil)
+	local t = { id = 1, kind = "popit", opt = "Square", color = "lime", addin = "none", name = "t", rarity = 1, finish = "normal" }
+	local plain = Economy.Value(t)
+	t.size = "giant"
+	check("giant is worth 5x", math.abs(Economy.Value(t) - plain * 5) <= 5 and Economy.FullName(t) == "Giant Common")
+	local d = Logic.Default()
+	d.toys = { t, { id = 2, kind = "slime", opt = "Glossy", color = "lime", addin = "none", name = "t", rarity = 1, finish = "normal" } }
+	Logic.SellAll(d, { max = 3 }, env())
+	check("sell all keeps giants", #d.toys == 1 and d.toys[1] == t)
+	t.size = "enormous"
+	Logic.Reconcile(d)
+	check("unknown size removed", t.size == nil)
+	for _, kind in Config.KindOrder do
+		local toy = { kind = kind, opt = Config.Kinds[kind].options[1], color = "sky", addin = "none", rarity = 1, finish = "normal" }
+		local m = Toy.Build(toy)
+		local before = m.PrimaryPart.Size.X
+		toy.size = "giant"
+		check("giant " .. kind .. " grows, capped on belts", Toy.Grow(m, toy, 1.6) == 1.6 and math.abs(m.PrimaryPart.Size.X - before * 1.6) < 0.01)
+	end
 end
 
 ---------------------------------------------------------------- pacing: a simple active player

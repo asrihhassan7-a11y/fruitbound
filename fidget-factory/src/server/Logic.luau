@@ -55,7 +55,7 @@ function Logic.Default()
 		liked = { day = 0, ids = {} },
 		settings = { sfx = true, music = true, effects = true, trades = true },
 		lastSeen = 0,
-		stats = { made = 0, plays = 0, sold = 0, earned = 0, fused = 0, rares = 0, levels = 0, orders = 0, trades = 0, hatched = 0, capsules = 0, likes = 0 },
+		stats = { made = 0, plays = 0, sold = 0, earned = 0, fused = 0, rares = 0, levels = 0, orders = 0, trades = 0, hatched = 0, capsules = 0, likes = 0, big = 0 },
 	}
 end
 
@@ -73,6 +73,7 @@ function Logic.Reconcile(data)
 	for _, toy in data.toys do
 		toy.rarity = toy.rarity or 1
 		toy.finish = toy.finish or "normal"
+		if not Config.Sizes[toy.size] then toy.size = nil end
 		data.index[toy.kind .. "_" .. toy.rarity] = true
 	end
 	data.version = Config.VERSION
@@ -132,10 +133,12 @@ function Logic.Make(data, args, env, name)
 		name = name or ("%s %s"):format(color.name, kind.name),
 		rarity = Economy.RollRarity(Economy.Luck(data, env.luck), env.rng()),
 		finish = Economy.RollFinish(env.rng()),
+		size = Economy.RollSize(env.rng()),
 	}
 	local found = addToy(data, toy)
 	data.stats.made += 1
 	if toy.rarity >= 3 then data.stats.rares += 1 end
+	if toy.size then data.stats.big += 1 end
 	return true, { toy = toy, found = found }
 end
 
@@ -188,7 +191,7 @@ function Logic.SellAll(data, args, env)
 	if max ~= 1 and max ~= 2 and max ~= 3 then return false, "Pick a rarity" end
 	local total, count, keep = 0, 0, {}
 	for _, toy in data.toys do
-		if toy.rarity <= max and toy.finish == "normal" and not toy.locked and not Economy.LineOf(data, toy.id) then
+		if toy.rarity <= max and not Economy.IsSpecial(toy) and not toy.locked and not Economy.LineOf(data, toy.id) then
 			total += Economy.SellPrice(data, toy, env.double)
 			count += 1
 		else
@@ -214,12 +217,7 @@ function Logic.Fuse(data, args)
 	local toy = Economy.FindToy(data, args.id)
 	if not toy then return false, "Toy not found" end
 	if toy.rarity >= Config.FUSE_MAX then return false, "This toy can't go higher" end
-	local fuel = {}
-	for _, t in data.toys do
-		if t ~= toy and t.kind == toy.kind and t.rarity == toy.rarity and not t.locked and not Economy.LineOf(data, t.id) then
-			table.insert(fuel, t)
-		end
-	end
+	local fuel = Economy.Fuel(data, toy)
 	local want = Config.FUSE_COUNT - 1
 	if #fuel < want then
 		return false, ("Needs %d more %s %s"):format(want - #fuel, Config.Rarities[toy.rarity].name, Config.Kinds[toy.kind].name)

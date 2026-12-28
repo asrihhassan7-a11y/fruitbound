@@ -131,6 +131,8 @@ data.owned.kinds = { popit = true, cube = true, orb = true, worm = true, slinky 
 for i, kind in { "slime", "squishy", "spinner", "popit", "cube", "orb", "worm", "slinky" } do
 	table.insert(data.toys, { id = 100 + i, kind = kind, opt = live.require(lshared.Config).Kinds[kind].options[2], color = "sky", addin = "none", name = kind .. i, rarity = i % 7 + 1, finish = i == 4 and "golden" or "normal" })
 end
+data.toys[#data.toys].size = "giant"
+data.toys[#data.toys - 4].size = "big" -- a Pop It
 data.nextId = 200
 local UIlib = live.require(client.UI)
 for _, name in { "mix", "toys", "factory", "themes", "orders", "pets", "free", "trade", "upgrades", "rebirth", "goals", "gift", "book", "settings" } do
@@ -237,6 +239,12 @@ Env.sig(pad, "Touched"):Fire(live.workspace.World.Scenery.Grass)
 check("trampoline ignores other things", body.x_AssemblyLinearVelocity.Y == 0)
 Env.sig(pad, "Touched"):Fire(body)
 check("trampoline bounces you", body.x_AssemblyLinearVelocity.Y == 85)
+local pushes = 0
+local spinPrompt = live.workspace.World.Scenery.Basin.ProximityPrompt
+Env.sig(live.shared and live.shared.Net or live.game:GetService("ReplicatedStorage").FidgetFactory.Net, "OnClientEvent"):Connect(function(kind) if kind == "Spin" then pushes += 1 end end)
+for _ = 1, 5 do Env.sig(spinPrompt, "Triggered"):Fire(me) end
+task.wait(0.1)
+check("giant spinner push reaches everyone, spam ignored", pushes == 1, pushes)
 data.free.secs = 200
 ask:InvokeServer("Get", {})
 UIlib.Open("free")

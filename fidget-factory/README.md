@@ -50,6 +50,8 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Likes | Once per factory per day; both players get a few coins |
 | Party Meter | 600 taps per player in the server (a new toy counts as 10) starts a bonus event. It never overlaps another event |
 | Phones | Touch devices draw simpler belt toys and pets at shorter range; belts move every second frame |
+| Big and Giant toys | 5% and 0.4% of mixes, 1.5x and 5x value. Not raised by luck. "Sell to...", fusing and orders never use them up (same for Golden and Galaxy); belts cap the size at 1.6x |
+| Giant spinner | Anyone can push it (max every 0.6s); each push is worth 3 taps on the Party Meter |
 | Trampoline | Just for fun, no coins. It bounces you on your own device |
 | Map size | Kept small on purpose: 176 x 240 studs. Leaderboards sit above the shops |
 | Robux | No pass changes luck, so crafting is never a paid random item. Odds are shown anyway |

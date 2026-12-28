@@ -26,6 +26,7 @@ function Economy.Value(toy)
 		* (color and color.mult or 1) * (addin and addin.mult or 1)
 		* (Config.Rarities[toy.rarity] or Config.Rarities[1]).mult
 		* (Config.Finishes[toy.finish] or Config.Finishes.normal).mult
+		* (Config.Sizes[toy.size] and Config.Sizes[toy.size].mult or 1)
 	return math.floor(v)
 end
 
@@ -52,6 +53,16 @@ function Economy.RollFinish(roll)
 	if roll < Config.Finishes.galaxy.chance + Config.Finishes.golden.chance then return "golden" end
 	return "normal"
 end
+
+-- nil means the normal size
+function Economy.RollSize(roll)
+	if roll < Config.Sizes.giant.chance then return "giant" end
+	if roll < Config.Sizes.giant.chance + Config.Sizes.big.chance then return "big" end
+	return nil
+end
+
+-- anything a player would hate to sell or fuse by accident
+function Economy.IsSpecial(toy) return toy.finish ~= "normal" or toy.size ~= nil end
 
 function Economy.Percent(p)
 	p *= 100
@@ -191,9 +202,20 @@ function Economy.OrderReward(data, order, double)
 	return math.floor(value * Config.ORDER_MULT * Economy.RebirthMult(data) * (double and 2 or 1) + Config.ORDER_SECONDS * Economy.Income(data, double))
 end
 
+-- toys that fusing `toy` may use up; never special, locked or working ones
+function Economy.Fuel(data, toy)
+	local fuel = {}
+	for _, t in data.toys do
+		if t ~= toy and t.kind == toy.kind and t.rarity == toy.rarity and not t.locked and not Economy.IsSpecial(t) and not Economy.LineOf(data, t.id) then
+			table.insert(fuel, t)
+		end
+	end
+	return fuel
+end
+
 function Economy.FitsOrder(data, order, toy)
 	return toy.kind == order.kind and toy.rarity >= order.rarity and (not order.color or toy.color == order.color)
-		and not toy.locked and not Economy.LineOf(data, toy.id)
+		and not toy.locked and not Economy.IsSpecial(toy) and not Economy.LineOf(data, toy.id)
 end
 
 -- cheapest toy that would fill the order
@@ -222,7 +244,8 @@ end
 
 function Economy.FullName(toy)
 	local finish = Config.Finishes[toy.finish]
-	return (finish and finish.name ~= "" and finish.name .. " " or "") .. Config.Rarities[toy.rarity].name
+	local size = Config.Sizes[toy.size]
+	return (size and size.name .. " " or "") .. (finish and finish.name ~= "" and finish.name .. " " or "") .. Config.Rarities[toy.rarity].name
 end
 
 return Economy

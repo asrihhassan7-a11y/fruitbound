@@ -13,7 +13,7 @@ local Store = {
 		quests = { day = 0, list = {} }, ach = {}, daily = { day = 0, streak = 0 }, passes = {}, equipped = 0,
 		settings = { sfx = true, music = true, effects = true, trades = true }, orders = {}, theme = "classic", friends = 0, pets = {}, petsOn = {}, free = { day = 0, secs = 0, got = {} },
 		potions = { luck = 0, income = 0, play = 0 }, boosts = { luck = 0, income = 0, play = 0 },
-		stats = { made = 0, plays = 0, sold = 0, earned = 0, fused = 0, rares = 0, levels = 0, orders = 0, trades = 0, hatched = 0, capsules = 0, likes = 0 },
+		stats = { made = 0, plays = 0, sold = 0, earned = 0, fused = 0, rares = 0, levels = 0, orders = 0, trades = 0, hatched = 0, capsules = 0, likes = 0, big = 0 },
 	},
 }
 local listeners = {}

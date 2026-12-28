@@ -162,6 +162,20 @@ method("PVInstance", "PivotTo", function(m, cf)
 	end
 end)
 
+method("Model", "ScaleTo", function(m, s)
+	local at = pivotOf(m)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			local rel = at:Inverse() * d.CFrame
+			d.CFrame = at * (rel.Rotation + rel.Position * s)
+			d.Size *= s
+		elseif d:IsA("Weld") then
+			d.C0 = d.C0.Rotation + d.C0.Position * s
+			d.C1 = d.C1.Rotation + d.C1.Position * s
+		end
+	end
+end)
+
 ---------------------------------------------------------------- data stores
 Env.stores = {}
 Env.failStores = 0 -- next N calls error

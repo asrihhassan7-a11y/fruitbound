@@ -368,6 +368,14 @@ function ToyBuilder.Build(toy, plain)
 end
 
 -- drops the smallest details, for phones and for things that move all the time
+-- pictures in menus stay one size; the hand and the belts show the real one
+function ToyBuilder.Grow(model, toy, most)
+	local size = Config.Sizes[toy.size]
+	local scale = size and math.min(size.scale, most or 10) or 1
+	if scale ~= 1 then model:ScaleTo(scale) end
+	return scale
+end
+
 function ToyBuilder.Lite(model, keep)
 	local bits = {}
 	for _, d in model:GetDescendants() do

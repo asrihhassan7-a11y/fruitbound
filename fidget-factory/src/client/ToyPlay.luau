@@ -48,7 +48,9 @@ function ToyPlay.Press(root, kind)
 		local b = #ready > 0 and ready[math.random(#ready)]
 		if b then
 			b:SetAttribute("Popped", true)
-			TweenService:Create(b, SQUASH, { Size = Vector3.one * 0.26 }):Play()
+			local base = b:GetAttribute("Base") or b.Size -- giant toys have giant bubbles
+			b:SetAttribute("Base", base)
+			TweenService:Create(b, SQUASH, { Size = base * 0.62 }):Play()
 			UI.Sound("Pop", 1.4 - #ready * 0.05)
 		end
 		if #ready <= 1 then -- sheet finished: every bubble springs back
@@ -56,7 +58,7 @@ function ToyPlay.Press(root, kind)
 				for _, c in root.Parent and root.Parent:GetChildren() or {} do
 					if c:GetAttribute("Popped") then
 						c:SetAttribute("Popped", nil)
-						TweenService:Create(c, SNAP, { Size = Vector3.one * 0.42 }):Play()
+						TweenService:Create(c, SNAP, { Size = c:GetAttribute("Base") }):Play()
 					end
 				end
 				burst(root, 14)
@@ -174,16 +176,17 @@ local function buildLine(model, line)
 	local kind = model:GetAttribute("Kind")
 	if not kind then return end
 	local toy = { kind = kind, opt = model:GetAttribute("Opt"), color = model:GetAttribute("Color"), addin = model:GetAttribute("AddIn"),
-		finish = model:GetAttribute("Finish"), rarity = model:GetAttribute("Rarity") }
+		finish = model:GetAttribute("Finish"), size = model:GetAttribute("Size"), rarity = model:GetAttribute("Rarity") }
 	local template = ToyBuilder.Lite(ToyBuilder.Build(toy, true), PHONE and 8 or 20)
 	for _, d in template:GetDescendants() do
 		if d:IsA("Weld") then d:Destroy() end -- anchored copies move as one through PivotTo
 	end
+	local scale = ToyBuilder.Grow(template, toy, 1.6) -- belts are close together
 	local lift = kind == "spinner" and 2.1 or (kind == "orb" or kind == "slinky") and 1.3 or 1
 	for i = 1, PER_LINE do
 		local m = i == PER_LINE and template or template:Clone()
 		m.Parent = belts
-		line.items[i] = { model = m, offset = (i - 1) / PER_LINE, lift = lift, turn = m:GetPivot().Rotation, last = 0 }
+		line.items[i] = { model = m, offset = (i - 1) / PER_LINE, lift = lift * scale, turn = m:GetPivot().Rotation, last = 0 }
 	end
 end
 
@@ -197,7 +200,7 @@ local function watchLine(model, plot)
 		plot:GetAttributeChangedSignal("OwnerId"):Connect(own)
 		own()
 	end)
-	for _, name in { "Kind", "Opt", "Color", "AddIn", "Finish", "Rarity" } do
+	for _, name in { "Kind", "Opt", "Color", "AddIn", "Finish", "Size", "Rarity" } do
 		model:GetAttributeChangedSignal(name):Connect(function() line.dirty = true end)
 	end
 	model.Destroying:Connect(function() clearLine(line); lines[model] = nil end)
@@ -302,6 +305,14 @@ local function stepPets(now, dt)
 	end
 end
 
+---------------------------------------------------------------- giant spinner
+local giantSpeed = 0.9
+function ToyPlay.PushGiant(by)
+	giantSpeed = math.min(giantSpeed + 2.5, 22)
+	local cam = workspace.CurrentCamera
+	if by == player or cam and (cam.CFrame.Position - Config.GiantSpinner).Magnitude < 70 then UI.Sound("Spin", 0.7 + giantSpeed / 40) end
+end
+
 ---------------------------------------------------------------- start
 function ToyPlay.Start()
 	if player.Character then hookCharacter(player.Character) end
@@ -370,7 +381,8 @@ function ToyPlay.Start()
 		stepPets(os.clock(), dt)
 		for _, c in capsules:GetChildren() do c.CFrame = CFrame.new(c.CFrame.Position.X, 2.2 + math.sin(os.clock() * 2.5 + c.CFrame.Position.Z) * 0.4, c.CFrame.Position.Z) end
 		local giant = scenery:FindFirstChild("GiantSpinner")
-		if giant and giant.PrimaryPart then giant:PivotTo(giant:GetPivot() * CFrame.Angles(dt * 0.9, 0, 0)) end
+		giantSpeed = 0.9 + (giantSpeed - 0.9) * math.exp(-0.35 * dt)
+		if giant and giant.PrimaryPart then giant:PivotTo(giant:GetPivot() * CFrame.Angles(dt * giantSpeed, 0, 0)) end
 	end)
 end
 

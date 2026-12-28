@@ -111,7 +111,7 @@ local toys = { { "slime", "Glossy", "lime", "foam", 2 }, { "squishy", "Kitty", "
 	{ "worm", "Wiggly", "lime", "sprinkles", 4 }, { "worm", "Curly", "bubblegum", "none", 3 }, { "slinky", "Arch", "sky", "rainbow", 6 }, { "slinky", "Twist", "grape", "none", 2 }, { "slinky", "Tower", "gold", "led", 7 } }
 data.toys = {}
 for i, t in toys do
-	data.toys[i] = { id = i, kind = t[1], opt = t[2], color = t[3], addin = t[4], rarity = t[5], finish = t[6] or "normal", name = t[3]:sub(1, 1):upper() .. t[3]:sub(2) .. " " .. Config.Kinds[t[1]].name, locked = i == 6 or nil }
+	data.toys[i] = { id = i, kind = t[1], opt = t[2], color = t[3], addin = t[4], rarity = t[5], finish = t[6] or "normal", size = i == 1 and "giant" or i == 5 and "big" or nil, name = t[3]:sub(1, 1):upper() .. t[3]:sub(2) .. " " .. Config.Kinds[t[1]].name, locked = i == 6 or nil }
 	data.index[t[1] .. "_" .. t[5]] = true
 end
 UI.Open(nil)

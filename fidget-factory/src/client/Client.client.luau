@@ -197,6 +197,7 @@ function on.TradeAsk(id, name)
 end
 function on.TradeCount(seconds) UI.Toast(("Trading in %d... change anything to stop"):format(seconds), UI.Purple) end
 on.Fx = ToyPlay.OtherPlayed
+on.Spin = ToyPlay.PushGiant
 function on.Capsule(res)
 	UI.Sound("Coin", 1.2)
 	UI.Toast(("Capsule! +%s%s"):format(Config.Emoji.coin, Economy.Format(res.coins)) .. (res.potion and " and a " .. Config.Potions[res.potion].name .. "!" or ""), UI.Orange)

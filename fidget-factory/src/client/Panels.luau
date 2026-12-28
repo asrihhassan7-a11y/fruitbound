@@ -19,7 +19,7 @@ local COIN = Config.Emoji.coin
 local LEFT = Enum.TextXAlignment.Left
 
 local function look(toy)
-	return table.concat({ toy.kind, toy.opt, toy.color, toy.addin, toy.finish or "normal", toy.rarity or 1 }, "/")
+	return table.concat({ toy.kind, toy.opt, toy.color, toy.addin, toy.finish or "normal", toy.size or "", toy.rarity or 1 }, "/")
 end
 
 -- shows a toy in `holder`, rebuilding the 3D picture only when the look changed
@@ -118,12 +118,12 @@ function Panels.Reveal(result)
 	revealInfo.Text = ("Worth %s%s"):format(COIN, Format(Economy.SellPrice(Store.data, toy, Store.data.passes.double)))
 		.. (result.found > 0 and ("   •   New discovery! +%s%s"):format(COIN, Format(result.found)) or "")
 	for _, ray in rays:GetChildren() do ray.BackgroundColor3 = r.color end
-	rays.Visible = toy.rarity >= 3 or toy.finish ~= "normal"
+	rays.Visible = toy.rarity >= 3 or Economy.IsSpecial(toy)
 	showToy(revealToy, toy, { Size = UDim2.fromScale(1, 1), ZIndex = 23 })
 	reveal.Visible = true
 	UI.Pop(revealBox, 0.5, "reveal")
 	UI.Sound(toy.rarity >= 4 and "Rare" or "Make", 1 + toy.rarity * 0.04)
-	if toy.rarity >= 4 or toy.finish ~= "normal" then UI.Confetti(r.color, toy.rarity * 9) end
+	if toy.rarity >= 4 or Economy.IsSpecial(toy) then UI.Confetti(r.color, toy.rarity * 9) end
 end
 
 ---------------------------------------------------------------- mixing table
@@ -131,8 +131,8 @@ do
 	local p = UI.Panel("mix", "Mixing Table", "craft", UI.Pink)
 	local design = { kind = "slime", opt = "Glossy", color = "bubblegum", addin = "none" }
 	local left = new("Frame", { Parent = p.body, Size = UDim2.new(0.36, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(255, 226, 242) }, { UI.Corner(18) })
-	local stage = new("Frame", { Parent = left, Size = UDim2.new(1, 0, 1, -218), BackgroundTransparency = 1 })
-	local odds = UI.Label({ Parent = left, Position = UDim2.new(0, 10, 1, -216), Size = UDim2.new(1, -20, 0, 52), MaxSize = 20, TextColor3 = UI.Purple, TextWrapped = true })
+	local stage = new("Frame", { Parent = left, Size = UDim2.new(1, 0, 1, -242), BackgroundTransparency = 1 })
+	local odds = UI.Label({ Parent = left, Position = UDim2.new(0, 10, 1, -240), Size = UDim2.new(1, -20, 0, 76), MaxSize = 20, TextColor3 = UI.Purple, TextWrapped = true })
 	local nameBox = new("TextBox", { Parent = left, Position = UDim2.new(0, 12, 1, -160), Size = UDim2.new(1, -24, 0, 60), PlaceholderText = "Name your toy...", PlaceholderColor3 = UI.Grey, Text = "", ClearTextOnFocus = false,
 		FontFace = Font.new("rbxasset://fonts/families/FredokaOne.json"), TextSize = 24, TextColor3 = UI.Ink, BackgroundColor3 = UI.White, TextTruncate = Enum.TextTruncate.AtEnd }, { UI.Corner(14), UI.Stroke(UI.Grey, 2), UI.Pad(10, 4) })
 	local go = UI.Button({ Parent = left, Text = "Mix!", MaxSize = 32, Color = UI.Green, Position = UDim2.new(0, 12, 1, -90), Size = UDim2.new(1, -24, 0, 80) })
@@ -221,7 +221,7 @@ do
 		end
 		local chance = Economy.RarityOdds(Economy.Luck(data, Store.Boosts().luck))
 		local legend = chance[5] + chance[6] + chance[7]
-		odds.Text = ("Rare %s  •  Epic %s\nLegendary+ %s"):format(Economy.Percent(chance[3]), Economy.Percent(chance[4]), Economy.Percent(legend))
+		odds.Text = ("Rare %s  •  Epic %s\nLegendary+ %s\nBig %s  •  Giant %s"):format(Economy.Percent(chance[3]), Economy.Percent(chance[4]), Economy.Percent(legend), Economy.Percent(Config.Sizes.big.chance), Economy.Percent(Config.Sizes.giant.chance))
 		showToy(stage, design)
 		local slime = design.kind == "slime"
 		local missing = (data.inv.dyes[design.color] or 0) < 1 and "Need " .. Config.ColorById[design.color].name .. " dye"
@@ -324,12 +324,12 @@ do
 		cards[i] = card
 	end
 	local prev = UI.Button({ Parent = foot, Text = "<", MaxSize = 36, Color = UI.Blue, Size = UDim2.fromOffset(74, 74), OnClick = function() page -= 1; UI.Refresh() end })
-	local pageLabel = UI.Label({ Parent = foot, Position = UDim2.fromOffset(76, 4), Size = UDim2.fromOffset(76, 66), MaxSize = 24, TextWrapped = true })
-	local nextB = UI.Button({ Parent = foot, Text = ">", MaxSize = 36, Color = UI.Blue, Position = UDim2.fromOffset(152, 0), Size = UDim2.fromOffset(74, 74), OnClick = function() page += 1; UI.Refresh() end })
+	local pageLabel = UI.Label({ Parent = foot, Position = UDim2.fromOffset(78, 4), Size = UDim2.fromOffset(104, 66), MaxSize = 24, TextWrapped = true })
+	local nextB = UI.Button({ Parent = foot, Text = ">", MaxSize = 36, Color = UI.Blue, Position = UDim2.fromOffset(186, 0), Size = UDim2.fromOffset(74, 74), OnClick = function() page += 1; UI.Refresh() end })
 	local bulk = {}
 	for i, text in { "Sell Common", "Sell to Uncommon", "Sell to Rare" } do
-		bulk[i] = UI.Button({ Parent = foot, Text = text, MaxSize = 21, Color = Config.Rarities[i].color:Lerp(UI.Ink, 0.2), Position = UDim2.new((i - 1) / 3, 232 - (i - 1) * 77, 0, 0), Size = UDim2.new(1 / 3, -84, 1, 0), OnClick = function()
-			if not confirm("bulk" .. i, ("Tap again to sell every toy up to %s. Locked, Golden, Galaxy and factory toys stay."):format(Config.Rarities[i].name)) then return end
+		bulk[i] = UI.Button({ Parent = foot, Text = text, MaxSize = 21, Color = Config.Rarities[i].color:Lerp(UI.Ink, 0.2), Position = UDim2.new((i - 1) / 3, 266 - (i - 1) * 88, 0, 0), Size = UDim2.new(1 / 3, -95, 1, 0), OnClick = function()
+			if not confirm("bulk" .. i, ("Tap again to sell every toy up to %s. Locked, Golden, Galaxy, Big, Giant and factory toys stay."):format(Config.Rarities[i].name)) then return end
 			local res = UI.Ask("SellAll", { max = i })
 			if res then UI.Sound("Coin"); UI.Toast(("Sold %d toys for %s%s!"):format(res.count, COIN, Format(res.coins)), UI.Green) end
 		end })
@@ -394,7 +394,7 @@ do
 				card.Title.Text = toy.name
 				card.Price.Text = COIN .. Format(Economy.SellPrice(data, toy, data.passes.double))
 				card.Price.TextColor3 = Color3.fromRGB(255, 220, 80)
-				card.Mark.Text = (toy.locked and "🔒 " or "") .. (line and "🏭" .. line or "")
+				card.Mark.Text = (toy.locked and "🔒 " or "") .. (line and "🏭" .. line .. " " or "") .. (toy.size and Config.Sizes[toy.size].name:upper() .. "!" or "")
 				card.UIStroke.Color = r.color
 				card.UIStroke.Thickness = toy.id == selected and 8 or 4
 				card.BackgroundColor3 = r.color:Lerp(UI.White, 0.82)
@@ -414,10 +414,7 @@ do
 		else
 			UI.Set(main, mode == "pick" and "Use on Line " .. pickLine or Config.Kinds[toy.kind].verb .. " it!", UI.Green)
 		end
-		local same = 0
-		for _, t in data.toys do
-			if t ~= toy and t.kind == toy.kind and t.rarity == toy.rarity and not t.locked and not Economy.LineOf(data, t.id) then same += 1 end
-		end
+		local same = #Economy.Fuel(data, toy)
 		local maxed = toy.rarity >= Config.FUSE_MAX
 		UI.Set(fuse, maxed and "Max rarity" or ("Fuse 3\n%d/3 ready"):format(math.min(3, same + 1)), not maxed and same >= 2 and UI.Pink or UI.Grey)
 		UI.Set(lock, toy.locked and "Unlock" or "Lock", UI.Blue)

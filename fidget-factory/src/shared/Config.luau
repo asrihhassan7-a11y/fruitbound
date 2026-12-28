@@ -121,6 +121,12 @@ Config.Finishes = {
 	galaxy = { name = "Galaxy", chance = 0.005, mult = 10, color = Color3.fromRGB(95, 60, 210) },
 }
 
+-- a lucky mix can also come out oversized: worth more, and really bigger in your hand and on the belt
+Config.Sizes = {
+	giant = { name = "Giant", chance = 0.004, mult = 5, scale = 2.4 },
+	big = { name = "Big", chance = 0.05, mult = 1.5, scale = 1.5 },
+}
+
 ---------------------------------------------------------------- factory + upgrades
 Config.LinePrices = { 0, 750, 15000, 300000, 6000000, 100000000 }
 Config.LINE_COST = 60
@@ -164,6 +170,7 @@ Config.Achievements = {
 	{ id = "sold", stat = "sold", text = "Sell %s toys", tiers = { 5, 50, 250, 1000, 5000 } },
 	{ id = "earned", stat = "earned", text = "Earn %s coins", tiers = { 1e3, 1e5, 1e7, 1e9, 1e12 } },
 	{ id = "rares", stat = "rares", text = "Make %s Rare+ toys", tiers = { 1, 10, 50, 250, 1000 } },
+	{ id = "big", stat = "big", text = "Make %s Big or Giant toys", tiers = { 1, 10, 50, 200, 800 } },
 	{ id = "orders", stat = "orders", text = "Fill %s orders", tiers = { 1, 15, 75, 300, 1000 } },
 	{ id = "hatched", stat = "hatched", text = "Hatch %s pets", tiers = { 1, 30, 150, 600, 3000 } },
 	{ id = "capsules", stat = "capsules", text = "Grab %s capsules", tiers = { 10, 100, 500, 2000, 10000 } },
@@ -268,6 +275,9 @@ Config.EVENT_EVERY = 480
 Config.EVENT_LENGTH = 90
 -- Party Meter: everyone's taps and new toys fill it together; full = an extra event right away
 Config.PARTY_GOAL = 600 -- per player in the server
+Config.GiantSpinner = Vector3.new(0, 13.5, 34)
+Config.PARTY_SPIN = 3 -- one push of the giant spinner
+Config.SPIN_COOLDOWN = 0.6
 Config.PARTY_MAKE = 10 -- a new toy counts as this many taps
 Config.Events = {
 	{ id = "rush", name = "Rush Hour", text = "Factories earn 2x!", income = 2, color = Color3.fromRGB(255, 130, 60) },
