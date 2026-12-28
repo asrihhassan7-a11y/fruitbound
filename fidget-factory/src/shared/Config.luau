@@ -266,6 +266,9 @@ Config.Badges = { firstToy = 0, legendary = 0, mythic = 0, secret = 0, rebirth =
 
 Config.EVENT_EVERY = 480
 Config.EVENT_LENGTH = 90
+-- Party Meter: everyone's taps and new toys fill it together; full = an extra event right away
+Config.PARTY_GOAL = 600 -- per player in the server
+Config.PARTY_MAKE = 10 -- a new toy counts as this many taps
 Config.Events = {
 	{ id = "rush", name = "Rush Hour", text = "Factories earn 2x!", income = 2, color = Color3.fromRGB(255, 130, 60) },
 	{ id = "lucky", name = "Lucky Mix", text = "2x luck at the Mixing Table!", luck = 2, color = Color3.fromRGB(80, 210, 110) },

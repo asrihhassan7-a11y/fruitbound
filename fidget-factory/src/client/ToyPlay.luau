@@ -157,7 +157,8 @@ end
 -- Each line shows a fixed handful of toys looping along the belt, so nothing is created or
 -- destroyed while running. Money comes from the server; this is only the picture.
 local PER_LINE, TRAVEL = 4, 22
-local MAX_ITEMS = game:GetService("UserInputService").TouchEnabled and 36 or 72
+local PHONE = game:GetService("UserInputService").TouchEnabled -- also true on touch laptops; they just get the light version
+local MAX_ITEMS = PHONE and 36 or 72
 local lines = {} -- [line model] = { items, key, cf, plot }
 local belts = Instance.new("Folder")
 belts.Name = "FidgetBelts"
@@ -174,7 +175,7 @@ local function buildLine(model, line)
 	if not kind then return end
 	local toy = { kind = kind, opt = model:GetAttribute("Opt"), color = model:GetAttribute("Color"), addin = model:GetAttribute("AddIn"),
 		finish = model:GetAttribute("Finish"), rarity = model:GetAttribute("Rarity") }
-	local template = ToyBuilder.Build(toy, true)
+	local template = ToyBuilder.Lite(ToyBuilder.Build(toy, true), PHONE and 8 or 20)
 	for _, d in template:GetDescendants() do
 		if d:IsA("Weld") then d:Destroy() end -- anchored copies move as one through PivotTo
 	end
@@ -216,7 +217,7 @@ local function stepBelts(now)
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	local eye, budget = cam.CFrame.Position, MAX_ITEMS
-	local range = Store.data.settings.effects and 110 or 45
+	local range = Store.data.settings.effects and (PHONE and 75 or 110) or 45
 	for model, line in lines do
 		local belt = model:FindFirstChild("Belt")
 		local close = belt and model:GetAttribute("Kind") and (belt.CFrame.Position - eye).Magnitude < range and budget >= PER_LINE
@@ -270,14 +271,15 @@ local function stepPets(now, dt)
 			pets[p] = entry
 		end
 		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-		local range = p == player and 400 or Store.data.settings.effects and 80 or 0
+		local range = p == player and 400 or Store.data.settings.effects and (PHONE and 45 or 80) or 0
 		local key = root and (root.CFrame.Position - cam.CFrame.Position).Magnitude < range and p:GetAttribute("Pets") or ""
 		if key ~= entry.key then
 			clearPets(entry)
 			entry.key = key
 			for id in key:gmatch("[^,]+") do
 				local gold = id:sub(-1) == "*"
-				local m = ToyBuilder.Build(ToyBuilder.PetToy(gold and id:sub(1, -2) or id, gold), true)
+				if PHONE and p ~= player and #entry.models >= 1 then break end -- one pet each for other players
+				local m = ToyBuilder.Lite(ToyBuilder.Build(ToyBuilder.PetToy(gold and id:sub(1, -2) or id, gold), true), PHONE and p ~= player and 8 or 24)
 				for _, d in m:GetDescendants() do
 					if d:IsA("Weld") then d:Destroy() end
 				end
@@ -327,7 +329,9 @@ function ToyPlay.Start()
 
 	local scenery = world:WaitForChild("Scenery")
 	local capsules = workspace:WaitForChild("Capsules")
+	local frame = 0
 	RunService.RenderStepped:Connect(function(dt)
+		frame += 1
 		for tool, s in spinners do
 			if not tool.Parent then
 				spinners[tool] = nil
@@ -337,7 +341,7 @@ function ToyPlay.Start()
 				s.weld.C0 = s.base * CFrame.Angles(s.angle, 0, 0)
 			end
 		end
-		stepBelts(os.clock())
+		if not PHONE or frame % 2 == 0 then stepBelts(os.clock()) end
 		stepPets(os.clock(), dt)
 		for _, c in capsules:GetChildren() do c.CFrame = CFrame.new(c.CFrame.Position.X, 2.2 + math.sin(os.clock() * 2.5 + c.CFrame.Position.Z) * 0.4, c.CFrame.Position.Z) end
 		local giant = scenery:FindFirstChild("GiantSpinner")

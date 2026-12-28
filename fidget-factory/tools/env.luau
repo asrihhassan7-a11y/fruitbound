@@ -213,7 +213,7 @@ function Env.new()
 	env.TweenInfo = { new = function(t, style, dir) assert(type(t) == "number"); return { t, style, dir } end }
 	env.typeof = function(v) return type(v) == "userdata" and (pcall(function() return v.ClassName end) and "Instance") or type(v) end
 	env.task = {
-		wait = function(t) return ltask.wait(Env.fast and math.min(t or 0, 0.02) or t) end,
+		wait = function(t) return ltask.wait(Env.fast and (t or 0) < 100 and math.min(t or 0, 0.02) or t) end,
 		spawn = function(f, ...)
 			return ltask.spawn(function(...)
 				local ok, err = xpcall(f, function(e) return debug.traceback(tostring(e)) end, ...)

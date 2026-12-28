@@ -233,6 +233,18 @@ click(find(panels.free, "Open!"))
 task.wait(0.05)
 check("play gift opened from its button", data.free.got["1"] == true)
 
+Config.PARTY_GOAL = 5
+lshared:SetAttribute("Event", nil)
+local toy = data.toys[1]
+ask:InvokeServer("Equip", { id = toy.id })
+for _ = 1, 6 do
+	lshared.Net:FireServer("Play")
+	task.wait(Config.PLAY_COOLDOWN + 0.02)
+end
+task.wait(0.1)
+check("party meter starts an event", lshared:GetAttribute("Event") ~= nil, lshared:GetAttribute("Party"))
+Config.PARTY_GOAL = 600
+
 local pal = newPlayer(777)
 local inbox = {}
 local route = Env.toClient

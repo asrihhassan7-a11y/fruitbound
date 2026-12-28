@@ -168,6 +168,21 @@ do -- orders, potions, themes, rebirth-gated toys
 	check("unlocks after rebirth", (Logic.Buy(d, { what = "kind", id = "worm" })) and (Logic.Buy(d, { what = "theme", id = "lava" })) and (Logic.Theme(d, { id = "lava" })) and d.theme == "lava")
 end
 
+do -- phone version keeps the body and eyes and stays small
+	local T = g.require(shared.ToyBuilder)
+	local worst, eyes = 0, true
+	for _, k in Config.KindOrder do
+		for _, opt in Config.Kinds[k].options do
+			local m = T.Lite(T.Build({ kind = k, opt = opt, color = "lime", addin = Config.AddInById.rainbow.kinds[k] and "rainbow" or "none", rarity = 1, finish = "normal" }, true), 8)
+			local n = 0
+			for _, d in m:GetDescendants() do if d:IsA("BasePart") then n += 1 end end
+			worst = math.max(worst, n)
+			if m.PrimaryPart == nil or (k == "squishy" and not m:FindFirstChild("Eye")) then eyes = false end
+		end
+	end
+	check("light toys are small and whole", worst <= 11 and eyes, worst)
+end
+
 do -- pets
 	local d, e = Logic.Default(), env()
 	d.coins = 2999

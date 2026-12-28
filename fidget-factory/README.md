@@ -48,6 +48,8 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Capsules | One every 15 s, at most 6 on the map. First to touch it gets it |
 | Play gifts | Minutes played per UTC day; unopened gifts are lost at midnight UTC |
 | Likes | Once per factory per day; both players get a few coins |
+| Party Meter | 600 taps per player in the server (a new toy counts as 10) starts a bonus event. It never overlaps another event |
+| Phones | Touch devices draw simpler belt toys and pets at shorter range; belts move every second frame |
 | Map size | Kept small on purpose: 176 x 240 studs. Leaderboards sit above the shops |
 | Robux | No pass changes luck, so crafting is never a paid random item. Odds are shown anyway |
 

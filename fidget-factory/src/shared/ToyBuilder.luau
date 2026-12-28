@@ -367,4 +367,15 @@ function ToyBuilder.Build(toy, plain)
 	return model
 end
 
+-- drops the smallest details, for phones and for things that move all the time
+function ToyBuilder.Lite(model, keep)
+	local bits = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d ~= model.PrimaryPart and d.Name ~= "Eye" then table.insert(bits, d) end
+	end
+	table.sort(bits, function(a, b) return a.Size.Magnitude > b.Size.Magnitude end)
+	for i = keep + 1, #bits do bits[i]:Destroy() end
+	return model
+end
+
 return ToyBuilder

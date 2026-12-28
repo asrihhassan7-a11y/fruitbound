@@ -29,6 +29,7 @@ local Net, Ask = remote("RemoteEvent", "Net"), remote("RemoteFunction", "Ask")
 local rng = Random.new()
 local sessions = {} -- [Player] = { tokens, tokenTime, lastPlay, combo, lastMake, making, passes }
 local event = nil -- active Config.Events entry
+local party = 0 -- shared progress to the next bonus event
 
 local function envFor(player)
 	local session = sessions[player]
@@ -184,6 +185,7 @@ function handlers.Make(player, data, args, env)
 	local made, res = Logic.Make(data, args, envFor(player), fine and name or nil)
 	if not made then return false, res end
 	session.lastMake = os.clock()
+	party += Config.PARTY_MAKE
 	award(player, "firstToy")
 	if res.toy.rarity >= 5 then award(player, ({ [5] = "legendary", [6] = "mythic", [7] = "secret" })[res.toy.rarity]) end
 	equip(player, data, res.toy)
@@ -306,6 +308,7 @@ Net.OnServerEvent:Connect(function(player, action)
 	local toy = data and tool and Economy.FindToy(data, tool:GetAttribute("ToyId"))
 	if not toy then return end
 	session.lastPlay = now
+	party += 1
 	session.combo = gap <= Config.COMBO_WINDOW and math.min(session.combo + 1, Config.COMBO_MAX) or 0
 	local reward = Logic.Play(data, toy, session.combo, envFor(player))
 	Net:FireClient(player, "Coins", data.coins, reward, session.combo, data.stats)
@@ -478,15 +481,36 @@ task.spawn(function() -- factory income
 	end
 end)
 
-task.spawn(function() -- server-wide events
-	while true do
-		task.wait(Config.EVENT_EVERY - Config.EVENT_LENGTH)
-		event = Config.Events[rng:NextInteger(1, #Config.Events)]
-		Shared:SetAttribute("EventEnds", workspace:GetServerTimeNow() + Config.EVENT_LENGTH)
-		Shared:SetAttribute("Event", event.id)
-		task.wait(Config.EVENT_LENGTH)
+local function startEvent()
+	if event then return end
+	local mine = Config.Events[rng:NextInteger(1, #Config.Events)]
+	event = mine
+	Shared:SetAttribute("EventEnds", workspace:GetServerTimeNow() + Config.EVENT_LENGTH)
+	Shared:SetAttribute("Event", mine.id)
+	task.delay(Config.EVENT_LENGTH, function()
 		event = nil
 		Shared:SetAttribute("Event", nil)
+	end)
+end
+
+task.spawn(function() -- timed events
+	while true do
+		task.wait(Config.EVENT_EVERY)
+		startEvent()
+	end
+end)
+
+task.spawn(function() -- party meter; it waits while an event is already on
+	while true do
+		task.wait(1)
+		local goal = Config.PARTY_GOAL * math.max(1, #Players:GetPlayers())
+		if party >= goal and not event then
+			party = 0
+			Net:FireAllClients("Shout", "Party Meter full! Great teamwork!", Color3.fromRGB(255, 190, 60))
+			startEvent()
+		end
+		party = math.min(party, goal)
+		Shared:SetAttribute("Party", math.floor(party / goal * 100) / 100)
 	end
 end)
 

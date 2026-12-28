@@ -56,6 +56,7 @@ hudButton(right, 6, "Home", "home", UI.Orange, function() UI.Ask("Travel", { to 
 local banner = new("Frame", { Name = "Event", Parent = hud, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 6), Size = UDim2.fromOffset(350, 78), Visible = false }, { UI.Corner(18), UI.Stroke(UI.Ink, 4) })
 local bannerText = UI.Bright({ Parent = banner, Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -24, 0, 36), MaxSize = 29 })
 local bannerSub = UI.Bright({ Parent = banner, Position = UDim2.fromOffset(12, 40), Size = UDim2.new(1, -24, 0, 30), MaxSize = 21 })
+local meter = UI.Bar({ Name = "Party", Parent = hud, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 40), Size = UDim2.fromOffset(300, 40), Color = UI.Pink })
 local combo = UI.Bright({ Name = "Combo", Parent = hud, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(300, 52), MaxSize = 44, Visible = false })
 local comboToken = 0
 
@@ -216,7 +217,9 @@ end)
 while true do
 	local id, ends = Store.Event()
 	local e = Config.EventById[id or ""]
-	banner.Visible = e ~= nil
+	banner.Visible, meter.Visible = e ~= nil, e == nil
+	local full = Shared:GetAttribute("Party") or 0
+	UI.SetBar(meter, full, ("Party Meter %d%%"):format(full * 100))
 	if e then
 		banner.BackgroundColor3 = e.color
 		bannerText.Text = ("%s  %ds"):format(e.name, math.max(0, math.ceil(ends - workspace:GetServerTimeNow())))
