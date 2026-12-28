@@ -274,7 +274,7 @@ function Env.install(game, root)
 	local starter = game:GetService("StarterPlayer")
 	local scripts = starter:FindFirstChildOfClass("StarterPlayerScripts") or make("StarterPlayerScripts", "StarterPlayerScripts", starter)
 	local client = make("LocalScript", "FidgetClient", scripts, "client/Client.client.luau")
-	for _, n in { "Store", "UI", "Panels", "ToyPlay" } do make("ModuleScript", n, client, "client/" .. n .. ".luau") end
+	for _, n in { "Store", "UI", "Panels", "ToyPlay", "Sky" } do make("ModuleScript", n, client, "client/" .. n .. ".luau") end
 	return shared, server, main, client
 end
 

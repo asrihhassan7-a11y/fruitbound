@@ -239,6 +239,20 @@ Env.sig(pad, "Touched"):Fire(live.workspace.World.Scenery.Grass)
 check("trampoline ignores other things", body.x_AssemblyLinearVelocity.Y == 0)
 Env.sig(pad, "Touched"):Fire(body)
 check("trampoline bounces you", body.x_AssemblyLinearVelocity.Y == 85)
+local Sky = live.require(client.Sky)
+do
+	local last, ok = nil, true
+	for s = 0, 1200 do
+		local clock, night = Sky.At(s)
+		if clock < 0 or clock > 24 or night < 0 or night > 1 then ok = false end
+		if last and (clock - last) % 24 > 0.2 then ok = false end
+		last = clock
+	end
+	check("sky moves smoothly all day", ok)
+	local _, noon = Sky.At(100)
+	local _, midnight = Sky.At(530)
+	check("day is day, night is night", noon == 0 and midnight == 1)
+end
 local pushes = 0
 local spinPrompt = live.workspace.World.Scenery.Basin.ProximityPrompt
 Env.sig(live.shared and live.shared.Net or live.game:GetService("ReplicatedStorage").FidgetFactory.Net, "OnClientEvent"):Connect(function(kind) if kind == "Spin" then pushes += 1 end end)

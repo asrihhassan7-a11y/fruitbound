@@ -52,6 +52,7 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Phones | Touch devices draw simpler belt toys and pets at shorter range; belts move every second frame |
 | Big and Giant toys | 5% and 0.4% of mixes, 1.5x and 5x value. Not raised by luck. "Sell to...", fusing and orders never use them up (same for Golden and Galaxy); belts cap the size at 1.6x |
 | Giant spinner | Anyone can push it (max every 0.6s); each push is worth 3 taps on the Party Meter |
+| Day and night | 10-minute loop, 1.5 minutes of it night, same for everyone. Turning off "Fancy effects" keeps it day |
 | Trampoline | Just for fun, no coins. It bounces you on your own device |
 | Map size | Kept small on purpose: 176 x 240 studs. Leaderboards sit above the shops |
 | Robux | No pass changes luck, so crafting is never a paid random item. Odds are shown anyway |

@@ -14,6 +14,7 @@ local Store = require(script:WaitForChild("Store"))
 local UI = require(script:WaitForChild("UI"))
 local Panels = require(script:WaitForChild("Panels"))
 local ToyPlay = require(script:WaitForChild("ToyPlay"))
+local Sky = require(script:WaitForChild("Sky"))
 
 local player = Players.LocalPlayer
 local new = UI.New
@@ -227,6 +228,7 @@ UserInputService.InputBegan:Connect(function(input, busy)
 end)
 
 ToyPlay.Start()
+task.spawn(Sky.Start, workspace.World.Scenery)
 task.spawn(function()
 	while not Store.ready do -- the first State can arrive before this script is listening
 		Store.Ask("Get")
