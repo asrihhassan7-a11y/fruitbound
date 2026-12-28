@@ -564,7 +564,7 @@ do
 			UI.Sound("Rare")
 			UI.Open(nil)
 			UI.Confetti(UI.Blue, 60)
-			UI.Toast(("Rebirth %d! You now earn x%d."):format(res, res + 1), UI.Green)
+			UI.Toast(("Rebirth %d! You now earn x%d. Title: %s"):format(res, res + 1, Economy.Title(res).name), UI.Green)
 		end
 	end })
 	function p.refresh(data)

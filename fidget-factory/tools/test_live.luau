@@ -25,7 +25,7 @@ local function newPlayer(id)
 	for _, n in { "Backpack", "PlayerGui" } do local c = Instance.new(n == "Backpack" and "Backpack" or "Folder"); c.Name = n; c.Parent = p end
 	local char = Instance.new("Model")
 	char.Name = p.Name
-	for _, n in { "HumanoidRootPart" } do local r = Instance.new("Part"); r.Name = n; r.Parent = char; char.PrimaryPart = r end
+	for _, n in { "Head", "HumanoidRootPart" } do local r = Instance.new("Part"); r.Name = n; r.Parent = char; char.PrimaryPart = r end
 	local hum = Instance.new("Humanoid")
 	hum.Health = 100
 	hum.Parent = char
@@ -399,6 +399,16 @@ Env.sig(Players, "PlayerRemoving"):Fire(pal)
 Env.toClient = route
 check("funnel steps logged in order", Env.funnel[1] == "1 Joined" and Env.funnel[2] == "2 Made a toy", table.concat(Env.funnel, ","))
 noErrors("with orders, themes and trades")
+do -- title over the head
+	local E = live.require(lshared.Economy)
+	check("titles by rebirth", E.Title(0).name == "Toy Rookie" and E.Title(4).name == "Toy Master" and E.Title(99).name == "Toy King")
+	local keep = table.clone(data)
+	data.rebirths, data.coins = 2, E.RebirthCost(2)
+	check("rebirth accepted", (ask:InvokeServer("Rebirth", {})))
+	local label = me.Character.Head:FindFirstChild("FidgetTitle")
+	check("title grows with rebirths", label and label.Title.Text:find("Toy Master", 1, true) ~= nil, label and label.Title.Text)
+	for k, v in keep do data[k] = v end
+end
 
 ---------------------------------------------------------------- saving
 task.wait(1)

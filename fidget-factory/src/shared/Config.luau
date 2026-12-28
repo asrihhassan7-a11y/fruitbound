@@ -304,6 +304,15 @@ Config.SHOP_SPACING = 14.6
 Config.PLOT_COUNT = 8
 
 -- how a held toy sits relative to the invisible grip part
+-- shown over every player's head; the last one whose `rebirths` is reached counts
+Config.Titles = {
+	{ rebirths = 0, name = "Toy Rookie", color = Color3.fromRGB(235, 235, 245) },
+	{ rebirths = 1, name = "Toy Maker", color = Color3.fromRGB(130, 230, 130) },
+	{ rebirths = 2, name = "Toy Expert", color = Color3.fromRGB(110, 190, 255) },
+	{ rebirths = 3, name = "Toy Master", color = Color3.fromRGB(200, 140, 255) },
+	{ rebirths = 5, name = "Toy Legend", color = Color3.fromRGB(255, 185, 60) },
+	{ rebirths = 8, name = "Toy King", color = Color3.fromRGB(255, 105, 130) },
+}
 Config.HoldOffset = {
 	slime = CFrame.new(0, 0.2, -0.9),
 	squishy = CFrame.new(0, 0.2, -0.9),

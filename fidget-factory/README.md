@@ -28,6 +28,7 @@ keep coins, toys, supplies and unlocks. Set the server size to 8 (one factory pe
 ```
 lune run tools/build        # src -> FidgetFactory.rbxl (overwrites it, including map edits made in Studio)
 lune run tools/test_rules   # rules, hostile input, v1 migration, pacing
+lune run tools/test_fuzz    # two robots press everything at random, the save must stay healthy
 lune run tools/test_live    # real server + client scripts against a simulated engine
 ```
 The simulated engine checks logic, class, property and enum names. It does not replace playing in Studio and on a phone.
@@ -57,6 +58,7 @@ The simulated engine checks logic, class, property and enum names. It does not r
 | Order customers | Each player sees their own three waiting at the Order Desk. Client side picture only |
 | Showcase | The most valuable toy you own turns above your entrance; everyone sees it |
 | Test report | Only in Studio: a box bottom right lists errors 8 s after Play. Players never see it |
+| Titles | Over the head, from rebirths only: Rookie, Maker 1, Expert 2, Master 3, Legend 5, King 8 |
 | Trampoline | Just for fun, no coins. It bounces you on your own device |
 | Map size | Kept small on purpose: 176 x 240 studs. Leaderboards sit above the shops |
 | Robux | No pass changes luck, so crafting is never a paid random item. Odds are shown anyway |

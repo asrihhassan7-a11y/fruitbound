@@ -260,6 +260,14 @@ function Economy.BestToy(data)
 	return best
 end
 
+function Economy.Title(rebirths)
+	local best = Config.Titles[1]
+	for _, t in Config.Titles do
+		if rebirths >= t.rebirths then best = t end
+	end
+	return best
+end
+
 function Economy.FullName(toy)
 	local finish = Config.Finishes[toy.finish]
 	local size = Config.Sizes[toy.size]

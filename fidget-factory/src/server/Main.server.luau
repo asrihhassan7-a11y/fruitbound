@@ -173,6 +173,7 @@ end
 
 ---------------------------------------------------------------- requests
 local handlers = {}
+local tag -- defined with the other character code below
 
 function handlers.Make(player, data, args, env)
 	if not near(player, data, "mix") then return false, "Go to the Mixing Table" end
@@ -242,6 +243,7 @@ function handlers.Rebirth(player, data)
 	if ok then
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if hum then hum.WalkSpeed = Economy.WalkSpeed(data) end
+		tag(player, data)
 		award(player, "rebirth")
 		Net:FireAllClients("Shout", ("%s reached Rebirth %d!"):format(player.DisplayName, res), Color3.fromRGB(255, 200, 60))
 	end
@@ -405,11 +407,40 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, b
 	end
 end)
 
+function tag(player, data) -- title over the head, just above the Roblox name
+	local head = player.Character and player.Character:FindFirstChild("Head")
+	if not head then return end
+	local title = Economy.Title(data.rebirths)
+	local gui = head:FindFirstChild("FidgetTitle")
+	if not gui then
+		gui = Instance.new("BillboardGui")
+		gui.Name = "FidgetTitle"
+		gui.Size = UDim2.fromScale(6, 0.9)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, 3.1, 0)
+		gui.MaxDistance = 70
+		gui.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.Name = "Title"
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.TextScaled = true
+		label.FontFace = Font.new("rbxasset://fonts/families/FredokaOne.json")
+		label.TextStrokeColor3 = Color3.fromRGB(12, 10, 18)
+		label.TextStrokeTransparency = 0
+		label.Parent = gui
+		gui.Parent = head
+	end
+	gui.Title.Text = title.name .. (data.rebirths > 0 and "  🔄" .. data.rebirths or "")
+	gui.Title.TextColor3 = title.color
+end
+
 local function onCharacter(player, char)
 	local data = DataService.Get(player)
 	local hum = char:WaitForChild("Humanoid", 10)
 	if not data or not hum then return end
 	hum.WalkSpeed = Economy.WalkSpeed(data)
+	char:WaitForChild("Head", 10)
+	tag(player, data)
 	local toy = Economy.FindToy(data, data.equipped)
 	if toy then
 		player:WaitForChild("Backpack", 10)
