@@ -101,11 +101,36 @@ task.wait(1.2)
 check("client mix button works", #data.toys == 2)
 local reveal = me.PlayerGui.FidgetTop.Root.Reveal
 check("reveal shown", reveal.Visible)
+task.wait(0.3)
+Env.sig(reveal, "Activated"):Fire() -- skips the climb if it is still running, closes it otherwise
+reveal.Visible = true
 click(find(reveal, "Put in factory"))
 task.wait(0.1)
 check("toy loaded from reveal", data.lines[1].toy == 2, data.lines[1].toy)
 check("belt visuals running", (function() Env.sig(live.game:GetService("RunService"), "RenderStepped"):Fire(1 / 60); task.wait(0.05); return #live.workspace.FidgetBelts:GetChildren() == 4 end)(), #live.workspace.FidgetBelts:GetChildren())
 noErrors("while crafting")
+do -- the rarity climb
+	local P, toy = live.require(client.Panels), table.clone(data.toys[1])
+	toy.rarity = 6
+	P.Reveal({ toy = toy, found = 0 })
+	local keep, title
+	for _, d in reveal:GetDescendants() do
+		if d:IsA("TextLabel") and d.Text == "Keep & play" then keep = d.Parent end
+		if d:IsA("TextLabel") and d.Text:sub(-1) == "?" then title = d end
+	end
+	task.wait(0.05)
+	check("rare toys start as a black outline", not keep.Visible and title ~= nil)
+	Env.sig(reveal, "Activated"):Fire()
+	check("one tap skips to the toy", keep.Visible and reveal.Visible and title.Text:find("MYTHIC!", 1, true) ~= nil, title.Text)
+	Env.sig(reveal, "Activated"):Fire()
+	check("the next tap closes it", not reveal.Visible)
+	P.Reveal({ toy = toy, found = 0 })
+	task.wait(3)
+	check("it finishes by itself", keep.Visible)
+	P.RevealPets({ "kitty" })
+	check("pets show right away", keep.Visible)
+	Env.sig(reveal, "Activated"):Fire()
+end
 
 local coins = data.coins
 task.wait(1)

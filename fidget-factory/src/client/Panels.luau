@@ -1,5 +1,6 @@
 -- Every menu. Each panel builds its widgets once and `refresh` only updates them, so income
 -- ticking in the background can never destroy a button mid-tap.
+local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,9 +61,13 @@ local revealName = UI.Bright({ Parent = revealBox, Position = UDim2.fromOffset(0
 local revealInfo = UI.Bright({ Parent = revealBox, Position = UDim2.fromOffset(0, 398), Size = UDim2.new(1, 0, 0, 32), MaxSize = 26, TextColor3 = Color3.fromRGB(255, 225, 90), ZIndex = 24 })
 local revealed = nil
 
+local climb = 0 -- which reveal is running; changing it stops the old one
+local finish = nil -- set while the rarity is still climbing
 local function closeReveal() reveal.Visible = false end
-reveal.Activated:Connect(closeReveal)
-UI.Button({ Parent = revealBox, Text = "Keep & play", Color = UI.Green, Position = UDim2.new(0.5, -290, 1, -86), Size = UDim2.fromOffset(280, 78), ZIndex = 24, OnClick = closeReveal })
+reveal.Activated:Connect(function()
+	if finish then finish() else closeReveal() end -- the first tap skips the suspense
+end)
+local revealKeep = UI.Button({ Parent = revealBox, Text = "Keep & play", Color = UI.Green, Position = UDim2.new(0.5, -290, 1, -86), Size = UDim2.fromOffset(280, 78), ZIndex = 24, OnClick = closeReveal })
 local revealUse = UI.Button({ Parent = revealBox, Text = "Put in factory", Color = UI.Orange, Position = UDim2.new(0.5, 10, 1, -86), Size = UDim2.fromOffset(280, 78), ZIndex = 24, OnClick = function()
 	closeReveal()
 	if not revealed then return UI.Open("pets") end
@@ -81,6 +86,9 @@ end })
 
 -- pets = list of pet keys; the best one gets the spotlight
 function Panels.RevealPets(keys)
+	climb += 1
+	finish = nil
+	revealKeep.Visible, revealUse.Visible, revealName.Visible, revealInfo.Visible = true, true, true, true
 	local best, top = keys[1], -1
 	for _, key in keys do
 		local _, _, bonus = Economy.Pet(key)
@@ -118,13 +126,50 @@ function Panels.Reveal(result)
 	revealInfo.Text = ("Worth %s%s"):format(COIN, Format(Economy.SellPrice(Store.data, toy, Store.data.passes.double)))
 		.. (result.found > 0 and ("   •   New discovery! +%s%s"):format(COIN, Format(result.found)) or "")
 	for _, ray in rays:GetChildren() do ray.BackgroundColor3 = r.color end
-	rays.Visible = toy.rarity >= 3 or Economy.IsSpecial(toy)
 	showToy(revealToy, toy, { Size = UDim2.fromScale(1, 1), ZIndex = 23 })
+	local picture = revealToy:FindFirstChild("Toy")
+	climb += 1
+	local mine, title, titleColor = climb, revealTitle.Text, revealTitle.TextColor3
+	local function show(done)
+		picture.ImageColor3 = done and UI.White or Color3.new(0, 0, 0)
+		revealName.Visible, revealInfo.Visible = done, done
+		revealKeep.Visible, revealUse.Visible = done, done
+		rays.Visible = done and (toy.rarity >= 3 or Economy.IsSpecial(toy))
+	end
+	finish = function()
+		finish = nil
+		climb += 1
+		revealTitle.Text, revealTitle.TextColor3 = title, titleColor
+		show(true)
+		UI.Pop(revealBox, 0.5, "reveal")
+		UI.Sound(toy.rarity >= 4 and "Rare" or "Make", 1 + toy.rarity * 0.04)
+		if toy.rarity >= 4 or Economy.IsSpecial(toy) then UI.Confetti(r.color, toy.rarity * 9) end
+	end
 	reveal.Visible = true
-	UI.Pop(revealBox, 0.5, "reveal")
-	UI.Sound(toy.rarity >= 4 and "Rare" or "Make", 1 + toy.rarity * 0.04)
-	if toy.rarity >= 4 or Economy.IsSpecial(toy) then UI.Confetti(r.color, toy.rarity * 9) end
+	if toy.rarity == 1 or GuiService.ReducedMotionEnabled then return finish() end
+	-- the rarity climbs one step at a time over a black outline, so better toys keep you guessing longer
+	show(false)
+	task.spawn(function()
+		for i = 1, toy.rarity do
+			local step = Config.Rarities[i]
+			revealTitle.Text = step.name:upper() .. "?"
+			revealTitle.TextColor3 = step.color:Lerp(UI.White, 0.25)
+			UI.Pop(revealToy, 0.8)
+			UI.Sound("Pop", 0.7 + i * 0.15)
+			task.wait(0.18 + i * 0.03)
+			if climb ~= mine then return end
+		end
+		finish()
+	end)
 end
+
+-- the toy on show turns slowly, so you can see all of it
+RunService.RenderStepped:Connect(function(dt)
+	if not reveal.Visible or GuiService.ReducedMotionEnabled then return end
+	local picture = revealToy:FindFirstChild("Toy")
+	local model = picture and picture:FindFirstChildOfClass("Model")
+	if model and model.PrimaryPart then model:PivotTo(CFrame.Angles(0, dt * 1.1, 0) * model:GetPivot()) end
+end)
 
 ---------------------------------------------------------------- mixing table
 do
