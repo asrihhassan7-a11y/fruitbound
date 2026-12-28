@@ -351,7 +351,7 @@ do
 	for i = 1, PAGE do
 		local card = new("TextButton", { Parent = grid, LayoutOrder = i, Text = "", BackgroundColor3 = UI.White, Visible = false }, { UI.Corner(16), UI.Stroke(UI.Grey, 4) })
 		new("Frame", { Name = "Pic", Parent = card, Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 1, -62), BackgroundTransparency = 1 })
-		UI.Label({ Name = "Title", Parent = card, Position = UDim2.new(0, 6, 1, -58), Size = UDim2.new(1, -12, 0, 28), MaxSize = 23, TextTruncate = Enum.TextTruncate.AtEnd })
+		UI.Label({ Name = "Title", Parent = card, Position = UDim2.new(0, 1, 1, -58), Size = UDim2.new(1, -2, 0, 28), MaxSize = 23, TextTruncate = Enum.TextTruncate.AtEnd })
 		UI.Bright({ Name = "Price", Parent = card, Position = UDim2.new(0, 6, 1, -31), Size = UDim2.new(1, -12, 0, 26), MaxSize = 21 })
 		UI.Bright({ Name = "Mark", Parent = card, Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 0, 26), MaxSize = 22, ZIndex = 4, TextXAlignment = LEFT })
 		card.Activated:Connect(function()
@@ -365,16 +365,16 @@ do
 		cards[i] = card
 	end
 	local prev = UI.Button({ Parent = foot, Text = "<", MaxSize = 36, Color = UI.Blue, Size = UDim2.fromOffset(74, 74), OnClick = function() page -= 1; UI.Refresh() end })
-	local pageLabel = UI.Label({ Parent = foot, Position = UDim2.fromOffset(78, 4), Size = UDim2.fromOffset(104, 66), MaxSize = 24, TextWrapped = true })
-	local nextB = UI.Button({ Parent = foot, Text = ">", MaxSize = 36, Color = UI.Blue, Position = UDim2.fromOffset(186, 0), Size = UDim2.fromOffset(74, 74), OnClick = function() page += 1; UI.Refresh() end })
+	local pageLabel = UI.Label({ Parent = foot, Position = UDim2.fromOffset(77, 4), Size = UDim2.fromOffset(92, 66), MaxSize = 24, TextWrapped = true })
+	local nextB = UI.Button({ Parent = foot, Text = ">", MaxSize = 36, Color = UI.Blue, Position = UDim2.fromOffset(172, 0), Size = UDim2.fromOffset(74, 74), OnClick = function() page += 1; UI.Refresh() end })
 	local bulk = {}
 	for i, text in { "Sell Common", "Sell to Uncommon", "Sell to Rare" } do
-		bulk[i] = UI.Button({ Parent = foot, Text = text, MaxSize = 21, Color = Config.Rarities[i].color:Lerp(UI.Ink, 0.2), Position = UDim2.new((i - 1) / 3, 266 - (i - 1) * 88, 0, 0), Size = UDim2.new(1 / 3, -95, 1, 0), OnClick = function()
+		bulk[i] = UI.Button({ Parent = foot, Text = text, MaxSize = 21, Color = Config.Rarities[i].color:Lerp(UI.Ink, 0.2), Position = UDim2.new((i - 1) / 3, 252 - (i - 1) * 84, 0, 0), Size = UDim2.new(1 / 3, -90, 1, 0), OnClick = function()
 			if not confirm("bulk" .. i, ("Tap again to sell every toy up to %s. Locked, Golden, Galaxy, Big, Giant and factory toys stay."):format(Config.Rarities[i].name)) then return end
 			local res = UI.Ask("SellAll", { max = i })
 			if res then UI.Sound("Coin"); UI.Toast(("Sold %d toys for %s%s!"):format(res.count, COIN, Format(res.coins)), UI.Green) end
 		end })
-		bulk[i].Label.Position, bulk[i].Label.Size = UDim2.fromOffset(3, 4), UDim2.new(1, -6, 1, -16)
+		bulk[i].Label.Position, bulk[i].Label.Size = UDim2.fromOffset(0, 4), UDim2.new(1, 0, 1, -16)
 	end
 
 	local pic = new("Frame", { Parent = side, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 1, -264), BackgroundTransparency = 1 })
@@ -1006,7 +1006,7 @@ do
 		UI.Bright({ Parent = cell(r, 0, { BackgroundColor3 = rare.color }), Size = UDim2.fromScale(1, 1), Text = rare.name, MaxSize = 20 })
 	end
 	for k, id in Config.KindOrder do
-		UI.Label({ Parent = cell(0, k), Size = UDim2.new(1, -8, 1, 0), Position = UDim2.fromOffset(4, 0), Text = Config.Kinds[id].name, MaxSize = 22 })
+		UI.Label({ Parent = cell(0, k), Size = UDim2.new(1, -4, 1, 0), Position = UDim2.fromOffset(2, 0), Text = Config.Kinds[id].name:match("%S+$") == "It" and "Pop It" or Config.Kinds[id].name:match("%S+$"), MaxSize = 22 })
 		for r, rare in Config.Rarities do
 			local f = cell(r, k)
 			local l = UI.Bright({ Parent = f, Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), MaxSize = 21 })
