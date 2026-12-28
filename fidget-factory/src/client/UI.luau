@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("FidgetFactory")
 local Config = require(Shared:WaitForChild("Config"))
+local Economy = require(Shared:WaitForChild("Economy"))
 local ToyBuilder = require(Shared:WaitForChild("ToyBuilder"))
 local Store = require(script.Parent:WaitForChild("Store"))
 
@@ -102,7 +103,7 @@ function UI.Label(props)
 	local size = props.MaxSize or 26
 	props.MaxSize = nil
 	local l = new("TextLabel", { BackgroundTransparency = 1, FontFace = FONT, TextScaled = true, TextColor3 = UI.Ink, Text = "" },
-		{ new("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = math.min(20, size) }) })
+		{ new("UITextSizeConstraint", { MaxTextSize = size, MinTextSize = math.min(12, size) }) })
 	for k, v in props do if k ~= "Parent" then l[k] = v end end
 	l.Parent = props.Parent
 	return l
@@ -225,11 +226,13 @@ function UI.Panel(name, title, icon, color)
 	local head = new("Frame", { Name = "Head", Parent = f, Size = UDim2.new(1, 0, 0, 84), BackgroundColor3 = color }, { UI.Corner(26) })
 	new("Frame", { Name = "Square", Parent = head, Position = UDim2.new(0, 0, 1, -26), Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = color, BorderSizePixel = 0 })
 	UI.Icon(icon, { Parent = head, Position = UDim2.fromOffset(18, 10), Size = UDim2.fromOffset(64, 64), ZIndex = 2 })
-	UI.Bright({ Name = "Title", Parent = head, Position = UDim2.fromOffset(94, 16), Size = UDim2.new(1, -200, 0, 52), Text = title, MaxSize = 42, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+	UI.Bright({ Name = "Title", Parent = head, Position = UDim2.fromOffset(94, 16), Size = UDim2.new(1, -370, 0, 52), Text = title, MaxSize = 42, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 })
+	-- the HUD is hidden behind menus, so every menu shows the money itself
+	local coins = UI.Bright({ Name = "Coins", Parent = head, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -96, 0, 22), Size = UDim2.fromOffset(170, 40), MaxSize = 32, TextColor3 = Color3.fromRGB(255, 225, 90), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 2 })
 	local close = UI.Button({ Name = "Close", Parent = head, Text = "X", MaxSize = 34, Color = UI.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 5), Size = UDim2.fromOffset(74, 74), ZIndex = 3,
 		OnClick = function() UI.Open(nil) end })
 	local body = new("Frame", { Name = "Body", Parent = f, BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 94), Size = UDim2.new(1, -32, 1, -106) })
-	local panel = { frame = f, body = body, title = head.Title, close = close, name = name, refresh = function() end }
+	local panel = { frame = f, body = body, title = head.Title, coins = coins, close = close, name = name, refresh = function() end }
 	panels[name] = panel
 	return panel
 end
@@ -249,6 +252,7 @@ function UI.Open(name, ...)
 		return
 	end
 	if p.opened then p.opened(...) end
+	p.coins.Text = Config.Emoji.coin .. Economy.Format(Store.data.coins)
 	p.refresh(Store.data)
 	p.frame.Visible = true
 	UI.Pop(p.frame, 0.86, "open")
@@ -259,7 +263,10 @@ function UI.Toggle(name)
 end
 function UI.Current() return current end
 function UI.Refresh()
-	if current then panels[current].refresh(Store.data) end
+	local p = current and panels[current]
+	if not p then return end
+	p.coins.Text = Config.Emoji.coin .. Economy.Format(Store.data.coins)
+	p.refresh(Store.data)
 end
 
 UserInputService.InputBegan:Connect(function(input)

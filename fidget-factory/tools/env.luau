@@ -98,7 +98,8 @@ method("Instance", "WaitForChild", function(i, name, timeout)
 	local waited = 0
 	while not i:FindFirstChild(name) do
 		waited += ltask.wait(0.02)
-		if waited > (timeout or 5) then error("WaitForChild never found " .. name .. " in " .. i:GetFullName()) end
+		if timeout and waited > math.min(timeout, 1) then return nil end -- as in Roblox
+		if waited > 5 then error("WaitForChild never found " .. name .. " in " .. i:GetFullName()) end
 	end
 	return i:FindFirstChild(name)
 end)
@@ -118,6 +119,7 @@ method("Players", "GetPlayers", function(i)
 	return list
 end)
 method("Players", "GetNameFromUserIdAsync", function(_, id) return "Name" .. id end)
+method("StarterGui", "SetCoreGuiEnabled", function(_, kind, on) Env.core = Env.core or {}; Env.core[kind.Name] = on end)
 method("Players", "GetPlayerFromCharacter", function(i, char)
 	for _, c in i:GetChildren() do if c:IsA("Player") and c.Character == char then return c end end
 	return nil

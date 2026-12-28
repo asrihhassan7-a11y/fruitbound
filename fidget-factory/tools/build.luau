@@ -10,6 +10,8 @@ world.Parent = g.workspace
 
 g.workspace.StreamingEnabled = false -- small map; everything is always there
 
+g.game:GetService("TextChatService").ChatVersion = roblox.Enum.ChatVersion.TextChatService
+
 local Lighting = g.game:GetService("Lighting")
 Lighting.ClockTime = 13.5
 Lighting.Brightness = 2.4

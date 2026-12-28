@@ -2,6 +2,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("FidgetFactory")
@@ -16,6 +18,22 @@ local ToyPlay = require(script:WaitForChild("ToyPlay"))
 local player = Players.LocalPlayer
 local new = UI.New
 local hud = UI.Hud
+
+---------------------------------------------------------------- make room among Roblox's own interface
+-- The player list would cover the right-hand buttons; the "This Server" board shows the same thing.
+task.spawn(function()
+	for _ = 1, 10 do -- can fail in the first moments after joining
+		if pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end) then break end
+		task.wait(0.5)
+	end
+end)
+-- The chat starts top left, over the menu buttons. Phones keep it closed, and need that corner to walk.
+task.spawn(function()
+	local chat = TextChatService:WaitForChild("ChatWindowConfiguration", 10)
+	if not chat or UserInputService.TouchEnabled then return end
+	chat.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	chat.HeightScale, chat.WidthScale = 0.6, 0.8
+end)
 
 ---------------------------------------------------------------- top: coins, income, guide
 local pill = new("Frame", { Name = "Coins", Parent = hud, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(300, 66), BackgroundColor3 = UI.Cream }, { UI.Corner(33), UI.Stroke(UI.Ink, 4) })

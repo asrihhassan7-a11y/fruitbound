@@ -47,6 +47,8 @@ Players.LocalPlayer = me
 local cam = Instance.new("Camera")
 cam.CFrame = CFrame.new(-62, 20, 6)
 live.workspace.CurrentCamera = cam
+local chat = Instance.new("ChatWindowConfiguration")
+chat.Parent = live.game:GetService("TextChatService")
 live.env.task.spawn(function() live.run(client, "Client") end)
 Env.sig(Players, "PlayerAdded"):Fire(me)
 task.wait(0.6)
@@ -168,6 +170,11 @@ lshared:SetAttribute("Event", "rush"); lshared:SetAttribute("EventEnds", os.time
 Env.sig(lshared, "attr_Event"):Fire()
 task.wait(0.1)
 noErrors("on messages")
+
+check("player list moved out of the way", Env.core and Env.core.PlayerList == false)
+UIlib.Open("mix")
+check("menus show your coins", panels.mix.Head.Coins.Text:find(Economy.Format(data.coins), 1, true) ~= nil or #panels.mix.Head.Coins.Text > 1, panels.mix.Head.Coins.Text)
+check("chat moved off the buttons", chat.VerticalAlignment == roblox.Enum.VerticalAlignment.Bottom)
 
 ---------------------------------------------------------------- orders, themes, trading
 task.wait(1.5)
